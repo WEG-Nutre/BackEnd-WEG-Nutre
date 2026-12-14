@@ -1,0 +1,12 @@
+spring:
+  application:
+    name: weg-nutre
+
+  datasource:
+    url: "${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:15432/weg_nutre}"
+    username: "${SPRING_DATASOURCE_USERNAME:weg_admin}"
+    password: "${SPRING_DATASOURCE_PASSWORD}"
+    driver-class-name: org.postgresql.Driver
+
+server:
+  port: "${SERVER_PORT:8080}"
