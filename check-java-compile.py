@@ -7,6 +7,12 @@ if os.name == "nt":
 else:
     wrapper = ["sh", "./mvnw"]
 
-goals = ["spotless:check"] if "--spotless" in sys.argv else ["clean", "test-compile"]
+if "--spotless" in sys.argv:
+    goals = ["spotless:check"]
+elif "--checkstyle" in sys.argv:
+    goals = ["checkstyle:check"]
+else:
+    goals = ["clean", "test-compile"]
+
 result = subprocess.run([*wrapper, "-B", *goals], check=False)
 raise SystemExit(result.returncode)
