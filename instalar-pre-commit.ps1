@@ -38,12 +38,8 @@ try {
         $python = Find-WegPython
         if (-not $python) { throw 'Reabra o terminal e execute novamente com Python 3.11 ou superior.' }
     }
-    & $python check-java-compile.py --check-jdk
-    if ($LASTEXITCODE -ne 0) {
-        Install-WegPackage 'EclipseAdoptium.Temurin.21.JDK'
-        & $python check-java-compile.py --check-jdk
-        if ($LASTEXITCODE -ne 0) { throw 'Configure JAVA_HOME para o JDK 21 e execute novamente.' }
-    }
+    & .\mvnw.cmd --version
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar o Maven e o JDK 21.' }
     & $python -m pip install --disable-pip-version-check pre-commit==4.7.0
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao instalar o pre-commit.' }
     & $python -m pre_commit install-hooks
