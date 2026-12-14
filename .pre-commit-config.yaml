@@ -9,6 +9,13 @@ repos:
 
   - repo: local
     hooks:
+      - id: spotless
+        name: Verificar formatacao Java (Spotless)
+        entry: python check-java-compile.py --spotless
+        language: python
+        pass_filenames: false
+        always_run: true
+        fail_fast: true
       - id: java-compile
         name: Compilar Java do backend
         entry: python check-java-compile.py

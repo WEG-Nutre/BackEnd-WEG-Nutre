@@ -32,7 +32,13 @@ class MigracaoDerTests {
 		JdbcTemplate admin = new JdbcTemplate(dadosDe(POSTGRES.getJdbcUrl()));
 		admin.execute("CREATE DATABASE " + nome);
 
-		String url = "jdbc:postgresql://" + POSTGRES.getHost() + ":" + POSTGRES.getMappedPort(5432) + "/" + nome;
+		String url =
+				"jdbc:postgresql://"
+						+ POSTGRES.getHost()
+						+ ":"
+						+ POSTGRES.getMappedPort(5432)
+						+ "/"
+						+ nome;
 		dados = dadosDe(url);
 		banco = new JdbcTemplate(dados);
 	}
@@ -43,72 +49,124 @@ class MigracaoDerTests {
 		assertThat(flyway.migrate().migrationsExecuted).isEqualTo(2);
 		flyway.validate();
 
-		assertThat(banco.queryForList("""
+		assertThat(
+						banco.queryForList(
+								"""
 				SELECT table_name FROM information_schema.tables
 				WHERE table_schema = 'public' AND table_name <> 'flyway_schema_history'
-				""", String.class)).containsExactlyInAnyOrder(
-				"tb_usuario", "tb_nutricionista", "tb_colaborador", "tb_chefe", "tb_ti",
-				"tb_limite_gasto_mensal", "tb_cardapio", "tb_item_cardapio", "tb_item_plano_producao",
-				"tb_registro_operacional", "tb_avaliacao_cardapio", "tb_prato", "tb_ingrediente",
-				"tb_prato_ingrediente", "tb_ingrediente_alergeno");
-		assertThat(banco.queryForObject("""
+				""",
+								String.class))
+				.containsExactlyInAnyOrder(
+						"tb_usuario",
+						"tb_nutricionista",
+						"tb_colaborador",
+						"tb_chefe",
+						"tb_ti",
+						"tb_limite_gasto_mensal",
+						"tb_cardapio",
+						"tb_item_cardapio",
+						"tb_item_plano_producao",
+						"tb_registro_operacional",
+						"tb_avaliacao_cardapio",
+						"tb_prato",
+						"tb_ingrediente",
+						"tb_prato_ingrediente",
+						"tb_ingrediente_alergeno");
+		assertThat(
+						banco.queryForObject(
+								"""
 				SELECT COUNT(*) FROM information_schema.columns
 				WHERE table_schema = 'public' AND data_type = 'bigint' AND identity_generation = 'ALWAYS'
-				""", Integer.class)).isEqualTo(10);
-		assertThat(banco.queryForList("""
+				""",
+								Integer.class))
+				.isEqualTo(10);
+		assertThat(
+						banco.queryForList(
+								"""
 				SELECT enumlabel::text FROM pg_enum
 				WHERE enumtypid = 'public.posicao_cardapio'::regtype
-				""", String.class)).containsExactlyInAnyOrder(
-				"PROTEINA_1", "PROTEINA_2", "OVO", "GUARNICAO", "SALADA_1", "SALADA_2", "SALADA_3",
-				"SALADA_4", "SOBREMESA", "ARROZ_BRANCO", "FEIJAO_PRETO", "ARROZ_VARIAVEL");
+				""",
+								String.class))
+				.containsExactlyInAnyOrder(
+						"PROTEINA_1",
+						"PROTEINA_2",
+						"OVO",
+						"GUARNICAO",
+						"SALADA_1",
+						"SALADA_2",
+						"SALADA_3",
+						"SALADA_4",
+						"SOBREMESA",
+						"ARROZ_BRANCO",
+						"FEIJAO_PRETO",
+						"ARROZ_VARIAVEL");
 	}
 
 	@Test
 	void deveRejeitarDuplicidadesEReferenciasInvalidasDoNovoDer() {
 		flyway().load().migrate();
-		banco.execute("""
+		banco.execute(
+				"""
 				INSERT INTO tb_usuario (nome, email, senha_hash) VALUES
-				    ('Nutri', 'nutri@example.test', 'hash-teste'),
-				    ('Colaborador', 'colaborador@example.test', 'hash-teste'),
-				    ('TI', 'ti@example.test', 'hash-teste');
+					('Nutri', 'nutri@example.test', 'hash-teste'),
+					('Colaborador', 'colaborador@example.test', 'hash-teste'),
+					('TI', 'ti@example.test', 'hash-teste');
 				INSERT INTO tb_nutricionista VALUES (1, 'N001', 'CRN001');
 				INSERT INTO tb_colaborador VALUES (2, 'C001');
 				INSERT INTO tb_ti VALUES (3);
 				INSERT INTO tb_cardapio (id_nutricionista, data) VALUES (1, DATE '2026-12-15');
 				INSERT INTO tb_prato (nome, porcao_gramas, categoria) VALUES ('Arroz', 80, 'BASE');
 				INSERT INTO tb_ingrediente (nome, preco_referencia, unidade_referencia, quantidade_referencia)
-				    VALUES ('Arroz cru', 6, 'QUILOGRAMA', 1);
+					VALUES ('Arroz cru', 6, 'QUILOGRAMA', 1);
 				INSERT INTO tb_ingrediente_alergeno VALUES (1, 'SOJA');
 				INSERT INTO tb_item_cardapio (id_cardapio, id_prato, posicao)
-				    SELECT 1, 1, UNNEST(ENUM_RANGE(NULL::posicao_cardapio));
+					SELECT 1, 1, UNNEST(ENUM_RANGE(NULL::posicao_cardapio));
 				INSERT INTO tb_item_plano_producao (id_item_cardapio, porcoes_previstas) VALUES (1, 500);
 				INSERT INTO tb_avaliacao_cardapio (id_colaborador, id_cardapio, nota) VALUES (2, 1, 3);
 				INSERT INTO tb_registro_operacional (id_cardapio, publico_atendido, descarte_kg, sobras_producao_kg)
-				    VALUES (1, 400, 0.1234, 1.2345);
+					VALUES (1, 400, 0.1234, 1.2345);
 				INSERT INTO tb_limite_gasto_mensal (competencia, limite_media) VALUES (DATE '2026-12-01', 8.91);
 				""");
 
-		assertThat(banco.queryForObject("SELECT COUNT(*) FROM tb_item_cardapio", Integer.class)).isEqualTo(12);
-		assertThat(banco.queryForObject("SELECT descarte_kg::text FROM tb_registro_operacional", String.class))
+		assertThat(banco.queryForObject("SELECT COUNT(*) FROM tb_item_cardapio", Integer.class))
+				.isEqualTo(12);
+		assertThat(
+						banco.queryForObject(
+								"SELECT descarte_kg::text FROM tb_registro_operacional",
+								String.class))
 				.isEqualTo("0.1234");
 
-		verificarErro("INSERT INTO tb_usuario (nome, email, senha_hash) VALUES ('Outro', 'nutri@example.test', 'hash')",
+		verificarErro(
+				"INSERT INTO tb_usuario (nome, email, senha_hash) VALUES ('Outro', 'nutri@example.test', 'hash')",
 				"23505");
 		verificarErro("INSERT INTO tb_nutricionista VALUES (3, 'N001', 'CRN002')", "23505");
 		verificarErro("INSERT INTO tb_nutricionista VALUES (3, 'N002', 'CRN001')", "23505");
 		verificarErro("INSERT INTO tb_colaborador VALUES (3, 'C001')", "23505");
-		verificarErro("INSERT INTO tb_cardapio (id_nutricionista, data) VALUES (1, DATE '2026-12-15')", "23505");
-		verificarErro("INSERT INTO tb_cardapio (id_nutricionista, data) VALUES (2, DATE '2026-12-16')", "23503");
+		verificarErro(
+				"INSERT INTO tb_cardapio (id_nutricionista, data) VALUES (1, DATE '2026-12-15')",
+				"23505");
+		verificarErro(
+				"INSERT INTO tb_cardapio (id_nutricionista, data) VALUES (2, DATE '2026-12-16')",
+				"23503");
 		verificarErro("INSERT INTO tb_chefe VALUES (99)", "23503");
 		verificarErro("INSERT INTO tb_ingrediente_alergeno VALUES (1, 'SOJA')", "23505");
-		verificarErro("INSERT INTO tb_item_cardapio (id_cardapio, id_prato, posicao) VALUES (1, 1, 'OVO')", "23505");
-		verificarErro("INSERT INTO tb_item_plano_producao (id_item_cardapio, porcoes_previstas) VALUES (1, 501)", "23505");
-		verificarErro("INSERT INTO tb_avaliacao_cardapio (id_colaborador, id_cardapio, nota) VALUES (2, 1, 1)", "23505");
-		verificarErro("""
+		verificarErro(
+				"INSERT INTO tb_item_cardapio (id_cardapio, id_prato, posicao) VALUES (1, 1, 'OVO')",
+				"23505");
+		verificarErro(
+				"INSERT INTO tb_item_plano_producao (id_item_cardapio, porcoes_previstas) VALUES (1, 501)",
+				"23505");
+		verificarErro(
+				"INSERT INTO tb_avaliacao_cardapio (id_colaborador, id_cardapio, nota) VALUES (2, 1, 1)",
+				"23505");
+		verificarErro(
+				"""
 				INSERT INTO tb_registro_operacional (id_cardapio, publico_atendido, descarte_kg, sobras_producao_kg)
 				VALUES (1, 400, 0, 0)
-				""", "23505");
-		verificarErro("INSERT INTO tb_limite_gasto_mensal (competencia, limite_media) VALUES (DATE '2026-12-01', 9)",
+				""",
+				"23505");
+		verificarErro(
+				"INSERT INTO tb_limite_gasto_mensal (competencia, limite_media) VALUES (DATE '2026-12-01', 9)",
 				"23505");
 	}
 
@@ -116,16 +174,17 @@ class MigracaoDerTests {
 	void deveMigrarDadosCompativeisEPreservarVinculosOriginaisDaV1() {
 		aplicarV1();
 		inserirNutricionistaDaV1();
-		banco.execute("""
+		banco.execute(
+				"""
 				INSERT INTO tb_usuario_ti (nome, email, login, password_hash)
 				VALUES ('TI', 'ti@example.test', 'ti', 'hash-ti');
 				INSERT INTO tb_usuario_colaborador (nome, email, login, password_hash, matricula)
 				VALUES ('Colaborador', 'colaborador@example.test', 'colaborador', 'hash-colaborador', 'C001');
 
 				INSERT INTO tb_ingrediente (nome, preco, "unidadeMedida", quantidade) VALUES
-				    ('Arroz', 6.20, 'quilograma', 1),
-				    ('Medida antiga', 4, 'CAIXA', 1),
-				    ('Sem referência', 2, 'GRAMA', 0);
+					('Arroz', 6.20, 'quilograma', 1),
+					('Medida antiga', 4, 'CAIXA', 1),
+					('Sem referência', 2, 'GRAMA', 0);
 				INSERT INTO tb_prato (nome, preco, porcao_gramas, categoria_prato)
 				VALUES ('Arroz cozido', 1, 80, 'Guarnição');
 				INSERT INTO tb_prato_ingrediente (id_prato, id_ingrediente, porcao)
@@ -149,60 +208,102 @@ class MigracaoDerTests {
 		flyway.validate();
 		assertThat(flyway.migrate().migrationsExecuted).isZero();
 
-		assertThat(banco.queryForObject("SELECT COUNT(*) FROM tb_usuario", Integer.class)).isEqualTo(3);
-		assertThat(banco.queryForObject("""
+		assertThat(banco.queryForObject("SELECT COUNT(*) FROM tb_usuario", Integer.class))
+				.isEqualTo(3);
+		assertThat(
+						banco.queryForObject(
+								"""
 				SELECT usuario.senha_hash
 				FROM tb_usuario usuario JOIN tb_nutricionista nutricionista USING (id_usuario)
 				WHERE nutricionista.crn = 'CRN001'
-				""", String.class)).isEqualTo("hash-nutri");
+				""",
+								String.class))
+				.isEqualTo("hash-nutri");
 		assertThat(banco.queryForObject("SELECT COUNT(*) FROM tb_ti", Integer.class)).isOne();
-		assertThat(banco.queryForObject("SELECT matricula FROM tb_colaborador", String.class)).isEqualTo("C001");
-		assertThat(banco.queryForObject("SELECT COUNT(*) FROM tb_ingrediente", Integer.class)).isOne();
-		assertThat(banco.queryForObject("SELECT unidade_referencia::text FROM tb_ingrediente", String.class))
+		assertThat(banco.queryForObject("SELECT matricula FROM tb_colaborador", String.class))
+				.isEqualTo("C001");
+		assertThat(banco.queryForObject("SELECT COUNT(*) FROM tb_ingrediente", Integer.class))
+				.isOne();
+		assertThat(
+						banco.queryForObject(
+								"SELECT unidade_referencia::text FROM tb_ingrediente",
+								String.class))
 				.isEqualTo("QUILOGRAMA");
-		assertThat(banco.queryForObject("SELECT categoria::text FROM tb_prato", String.class)).isEqualTo("GUARNICAO");
-		assertThat(banco.queryForObject("""
+		assertThat(banco.queryForObject("SELECT categoria::text FROM tb_prato", String.class))
+				.isEqualTo("GUARNICAO");
+		assertThat(
+						banco.queryForObject(
+								"""
 				SELECT COUNT(*)
 				FROM legado_v1.mapa_identificador mapa
 				JOIN legado_v1.tb_ingrediente antigo ON antigo.id_ingrediente = mapa.id_v1
 				JOIN tb_ingrediente novo ON novo.id_ingrediente = mapa.id_v2
 				WHERE mapa.tabela_v1 = 'tb_ingrediente' AND antigo.nome = novo.nome
-				""", Integer.class)).isOne();
-		assertThat(banco.queryForObject("SELECT data::text FROM tb_cardapio", String.class)).isEqualTo("2026-12-15");
-		assertThat(banco.queryForObject("SELECT refeicoes_planejadas FROM tb_cardapio", Integer.class)).isEqualTo(500);
-		assertThat(banco.queryForObject("SELECT COUNT(*) FROM legado_v1.tb_cardapio", Integer.class)).isEqualTo(2);
-		assertThat(banco.queryForObject("SELECT COUNT(*) FROM legado_v1.tb_ingrediente", Integer.class)).isEqualTo(3);
-		assertThat(banco.queryForObject("SELECT COUNT(*) FROM legado_v1.tb_prato_ingrediente", Integer.class)).isOne();
-		assertThat(banco.queryForObject("SELECT COUNT(*) FROM legado_v1.tb_prato_alergeno", Integer.class)).isOne();
-		assertThat(banco.queryForObject("SELECT COUNT(*) FROM legado_v1.tb_prato_cardapio", Integer.class)).isOne();
-		assertThat(banco.queryForObject("SELECT COUNT(*) FROM tb_ingrediente_alergeno", Integer.class)).isZero();
+				""",
+								Integer.class))
+				.isOne();
+		assertThat(banco.queryForObject("SELECT data::text FROM tb_cardapio", String.class))
+				.isEqualTo("2026-12-15");
+		assertThat(
+						banco.queryForObject(
+								"SELECT refeicoes_planejadas FROM tb_cardapio", Integer.class))
+				.isEqualTo(500);
+		assertThat(
+						banco.queryForObject(
+								"SELECT COUNT(*) FROM legado_v1.tb_cardapio", Integer.class))
+				.isEqualTo(2);
+		assertThat(
+						banco.queryForObject(
+								"SELECT COUNT(*) FROM legado_v1.tb_ingrediente", Integer.class))
+				.isEqualTo(3);
+		assertThat(
+						banco.queryForObject(
+								"SELECT COUNT(*) FROM legado_v1.tb_prato_ingrediente",
+								Integer.class))
+				.isOne();
+		assertThat(
+						banco.queryForObject(
+								"SELECT COUNT(*) FROM legado_v1.tb_prato_alergeno", Integer.class))
+				.isOne();
+		assertThat(
+						banco.queryForObject(
+								"SELECT COUNT(*) FROM legado_v1.tb_prato_cardapio", Integer.class))
+				.isOne();
+		assertThat(
+						banco.queryForObject(
+								"SELECT COUNT(*) FROM tb_ingrediente_alergeno", Integer.class))
+				.isZero();
 	}
 
 	@Test
 	void devePreservarAV1QuandoHouverEmailDuplicadoEntrePerfis() {
 		aplicarV1();
 		inserirNutricionistaDaV1();
-		banco.execute("""
+		banco.execute(
+				"""
 				INSERT INTO tb_usuario_ti (nome, email, login, password_hash)
 				VALUES ('TI', 'nutri@example.test', 'ti', 'outro-hash')
 				""");
 
 		verificarFalhaDaMigracao("e-mails repetidos entre perfis");
-		assertThat(banco.queryForObject("SELECT COUNT(*) FROM tb_usuario_ti", Integer.class)).isOne();
+		assertThat(banco.queryForObject("SELECT COUNT(*) FROM tb_usuario_ti", Integer.class))
+				.isOne();
 	}
 
 	@Test
 	void devePreservarAV1QuandoHouverDatasDeCardapioDuplicadas() {
 		aplicarV1();
 		inserirNutricionistaDaV1();
-		banco.execute("""
+		banco.execute(
+				"""
 				INSERT INTO tb_cardapio (nutricionista, data, "metaTetoCusto", "quantidadeRefeicoes")
 				SELECT id_usuario_nutricionista, DATE '2026-12-15', 8.91, 500
 				FROM tb_usuario_nutricionista CROSS JOIN GENERATE_SERIES(1, 2)
 				""");
 
 		verificarFalhaDaMigracao("datas de cardápio repetidas");
-		assertThat(banco.queryForObject("SELECT COUNT(*) FROM tb_cardapio", Integer.class)).isEqualTo(2);
+		assertThat(banco.queryForObject("SELECT COUNT(*) FROM tb_cardapio", Integer.class))
+				.isEqualTo(2);
 	}
 
 	private void aplicarV1() {
@@ -210,7 +311,8 @@ class MigracaoDerTests {
 	}
 
 	private void inserirNutricionistaDaV1() {
-		banco.execute("""
+		banco.execute(
+				"""
 				INSERT INTO tb_usuario_nutricionista (nome, email, login, password_hash, matricula, crn)
 				VALUES ('Nutri', 'nutri@example.test', 'nutri', 'hash-nutri', 'N001', 'CRN001')
 				""");
@@ -220,17 +322,30 @@ class MigracaoDerTests {
 		assertThatThrownBy(() -> flyway().load().migrate())
 				.isInstanceOf(FlywayException.class)
 				.hasMessageContaining(mensagem);
-		assertThat(banco.queryForObject("SELECT to_regnamespace('legado_v1')::text", String.class)).isNull();
-		assertThat(banco.queryForObject("SELECT to_regclass('public.tb_usuario')::text", String.class)).isNull();
-		assertThat(banco.queryForList("SELECT version FROM flyway_schema_history WHERE success", String.class))
+		assertThat(banco.queryForObject("SELECT to_regnamespace('legado_v1')::text", String.class))
+				.isNull();
+		assertThat(
+						banco.queryForObject(
+								"SELECT to_regclass('public.tb_usuario')::text", String.class))
+				.isNull();
+		assertThat(
+						banco.queryForList(
+								"SELECT version FROM flyway_schema_history WHERE success",
+								String.class))
 				.containsExactly("1");
 	}
 
 	private void verificarErro(String sql, String estado) {
 		assertThatThrownBy(() -> banco.execute(sql))
-				.isInstanceOfSatisfying(DataAccessException.class, erro ->
-						assertThat(erro.getMostSpecificCause()).isInstanceOfSatisfying(SQLException.class,
-								causa -> assertThat(causa.getSQLState()).isEqualTo(estado)));
+				.isInstanceOfSatisfying(
+						DataAccessException.class,
+						erro ->
+								assertThat(erro.getMostSpecificCause())
+										.isInstanceOfSatisfying(
+												SQLException.class,
+												causa ->
+														assertThat(causa.getSQLState())
+																.isEqualTo(estado)));
 	}
 
 	private FluentConfiguration flyway() {
@@ -240,5 +355,4 @@ class MigracaoDerTests {
 	private static DriverManagerDataSource dadosDe(String url) {
 		return new DriverManagerDataSource(url, POSTGRES.getUsername(), POSTGRES.getPassword());
 	}
-
 }

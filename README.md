@@ -37,6 +37,29 @@ git switch -c feat/consulta-cardapio
 
 Prepare os arquivos com `git add` e faça o commit normalmente. O Git aciona o hook antes de gravar o commit. Se uma verificação falhar, leia a mensagem, corrija o arquivo, rode `git add` novamente e repita o commit.
 
+### Formatação Java com Spotless
+
+O Maven baixa o Spotless automaticamente na primeira execução. O [`pom.xml`](pom.xml) configura o Spotless 3.12.0 com o Google Java Format 1.25.2 no estilo AOSP e tabulações equivalentes a quatro espaços.
+
+Em cada tentativa de commit, o [hook `spotless`](.pre-commit-config.yaml) verifica os arquivos Java da aplicação e dos testes antes da compilação. Se aparecer `Verificar formatacao Java (Spotless)...Failed`, o pre-commit interrompe a sequência e bloqueia o commit. O GitHub Actions repete a verificação nos pull requests.
+
+Para conferir a formatação sem alterar arquivos, execute na raiz do backend pelo terminal PowerShell da IntelliJ IDEA.
+
+```powershell
+.\mvnw.cmd spotless:check
+```
+
+Se o Maven listar arquivos com erros de formatação, aplique as correções e confira o que mudou.
+
+```powershell
+.\mvnw.cmd spotless:apply
+git diff
+```
+
+O `spotless:apply` pode alterar inclusive arquivos fora do commit. Use `git add -p` para selecionar as correções que devem entrar, confira com `git diff --cached` e repita o comando `git commit`. O hook verificará a formatação novamente.
+
+### Compilação Java
+
 O hook `java-compile` executa `clean test-compile` com o Maven Wrapper. Ele limpa os artefatos de build e recompila o código da aplicação e dos testes, inclusive em commits que removem código. A etapa termina na compilação dos testes.
 
 ### Pull requests e Docker
