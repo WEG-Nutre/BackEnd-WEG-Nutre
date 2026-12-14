@@ -1,0 +1,9 @@
+#!/bin/sh
+# WEG-Nutre: protecao local de branches
+branch=$(git symbolic-ref --quiet --short HEAD) || exit 0
+case "$branch" in
+    main|develop)
+        echo "Commit bloqueado em $branch. Crie uma branch com git switch -c tipo/nome." >&2
+        exit 1
+        ;;
+esac
