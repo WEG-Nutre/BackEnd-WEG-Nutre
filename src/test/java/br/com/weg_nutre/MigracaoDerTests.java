@@ -46,7 +46,7 @@ class MigracaoDerTests {
 	@Test
 	void deveCriarOTotalDeTabelasDoDerEmBancoVazio() {
 		Flyway flyway = flyway().load();
-		assertThat(flyway.migrate().migrationsExecuted).isEqualTo(2);
+		assertThat(flyway.migrate().migrationsExecuted).isEqualTo(3);
 		flyway.validate();
 
 		assertThat(
@@ -122,7 +122,8 @@ class MigracaoDerTests {
 				INSERT INTO tb_item_cardapio (id_cardapio, id_prato, posicao)
 					SELECT 1, 1, UNNEST(ENUM_RANGE(NULL::posicao_cardapio));
 				INSERT INTO tb_item_plano_producao (id_item_cardapio, porcoes_previstas) VALUES (1, 500);
-				INSERT INTO tb_avaliacao_cardapio (id_colaborador, id_cardapio, nota) VALUES (2, 1, 3);
+				INSERT INTO tb_avaliacao_cardapio (id_colaborador, id_cardapio, avaliacao, local)
+					VALUES (2, 1, 'BOM', 'WEG_1');
 				INSERT INTO tb_registro_operacional (id_cardapio, publico_atendido, descarte_kg, sobras_producao_kg)
 					VALUES (1, 400, 0.1234, 1.2345);
 				INSERT INTO tb_limite_gasto_mensal (competencia, limite_media) VALUES (DATE '2026-12-01', 8.91);
@@ -157,7 +158,10 @@ class MigracaoDerTests {
 				"INSERT INTO tb_item_plano_producao (id_item_cardapio, porcoes_previstas) VALUES (1, 501)",
 				"23505");
 		verificarErro(
-				"INSERT INTO tb_avaliacao_cardapio (id_colaborador, id_cardapio, nota) VALUES (2, 1, 1)",
+				"""
+				INSERT INTO tb_avaliacao_cardapio (id_colaborador, id_cardapio, avaliacao, local)
+				VALUES (2, 1, 'RUIM', 'WEG_2')
+				""",
 				"23505");
 		verificarErro(
 				"""
@@ -203,7 +207,7 @@ class MigracaoDerTests {
 				WHERE cardapio.aprovado;
 				""");
 
-		Flyway flyway = flyway().load();
+		Flyway flyway = flyway().target("2").load();
 		assertThat(flyway.migrate().migrationsExecuted).isOne();
 		flyway.validate();
 		assertThat(flyway.migrate().migrationsExecuted).isZero();
