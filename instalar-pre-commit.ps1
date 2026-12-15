@@ -46,6 +46,9 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao baixar as dependencias dos hooks.' }
     & $python -m pre_commit install --allow-missing-config
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao ativar o pre-commit no clone.' }
+    Copy-Item -LiteralPath 'hooks/check-merged-branch.py' -Destination $hooksDir -Force
+    $pythonFile = Join-Path $hooksDir 'weg-python.txt'
+    [IO.File]::WriteAllText($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($pythonFile), $python + "`n", [Text.UTF8Encoding]::new($false))
     Copy-Item -LiteralPath $guard -Destination $target -Force
     & $python -m pre_commit run --all-files
     if ($LASTEXITCODE -ne 0) { throw 'Verificacoes falharam. Corrija os erros acima e repita a instalacao.' }
