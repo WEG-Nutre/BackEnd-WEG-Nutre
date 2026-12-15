@@ -46,7 +46,7 @@ class MigracaoDerTests {
 	@Test
 	void deveCriarOTotalDeTabelasDoDerEmBancoVazio() {
 		Flyway flyway = flyway().load();
-		assertThat(flyway.migrate().migrationsExecuted).isEqualTo(2);
+		assertThat(flyway.migrate().migrationsExecuted).isEqualTo(3);
 		flyway.validate();
 
 		assertThat(
@@ -122,7 +122,8 @@ class MigracaoDerTests {
 				INSERT INTO tb_item_cardapio (id_cardapio, id_prato, posicao)
 					SELECT 1, 1, UNNEST(ENUM_RANGE(NULL::posicao_cardapio));
 				INSERT INTO tb_item_plano_producao (id_item_cardapio, porcoes_previstas) VALUES (1, 500);
-				INSERT INTO tb_avaliacao_cardapio (id_colaborador, id_cardapio, nota) VALUES (2, 1, 3);
+				INSERT INTO tb_avaliacao_cardapio (id_colaborador, id_cardapio, avaliacao, local)
+					VALUES (2, 1, 'BOM', 'WEG_1');
 				INSERT INTO tb_registro_operacional (id_cardapio, publico_atendido, descarte_kg, sobras_producao_kg)
 					VALUES (1, 400, 0.1234, 1.2345);
 				INSERT INTO tb_limite_gasto_mensal (competencia, limite_media) VALUES (DATE '2026-12-01', 8.91);
@@ -157,7 +158,10 @@ class MigracaoDerTests {
 				"INSERT INTO tb_item_plano_producao (id_item_cardapio, porcoes_previstas) VALUES (1, 501)",
 				"23505");
 		verificarErro(
-				"INSERT INTO tb_avaliacao_cardapio (id_colaborador, id_cardapio, nota) VALUES (2, 1, 1)",
+				"""
+				INSERT INTO tb_avaliacao_cardapio (id_colaborador, id_cardapio, avaliacao, local)
+				VALUES (2, 1, 'RUIM', 'WEG_2')
+				""",
 				"23505");
 		verificarErro(
 				"""
@@ -168,6 +172,88 @@ class MigracaoDerTests {
 		verificarErro(
 				"INSERT INTO tb_limite_gasto_mensal (competencia, limite_media) VALUES (DATE '2026-12-01', 9)",
 				"23505");
+	}
+
+	@Test
+	void deveExigirAvaliacaoELocalValidosAoAtualizarDaV2() {
+		flyway().target("2").load().migrate();
+		inserirCardapioEColaborador();
+
+		Flyway flyway = flyway().load();
+		assertThat(flyway.migrate().migrationsExecuted).isOne();
+		flyway.validate();
+
+		assertThat(
+						banco.queryForList(
+								"""
+				SELECT column_name FROM information_schema.columns
+				WHERE table_schema = 'public' AND table_name = 'tb_avaliacao_cardapio'
+				""",
+								String.class))
+				.containsExactlyInAnyOrder(
+						"id_avaliacao",
+						"id_colaborador",
+						"id_cardapio",
+						"comentario",
+						"avaliacao",
+						"local");
+		assertThat(
+						banco.queryForList(
+								"SELECT UNNEST(ENUM_RANGE(NULL::public.avaliacao_enum))::text",
+								String.class))
+				.containsExactly("RUIM", "MEDIO", "BOM");
+		assertThat(
+						banco.queryForList(
+								"SELECT UNNEST(ENUM_RANGE(NULL::public.local_refeicao))::text",
+								String.class))
+				.containsExactly("WEG_1", "WEG_2");
+
+		String inserirAvaliacao =
+				"""
+				INSERT INTO tb_avaliacao_cardapio (id_colaborador, id_cardapio, avaliacao, local)
+				""";
+		verificarErro(inserirAvaliacao + "VALUES (2, 1, 'EXCELENTE', 'WEG_1')", "22P02");
+		verificarErro(inserirAvaliacao + "VALUES (2, 1, 'BOM', 'WEG_3')", "22P02");
+		verificarErro(inserirAvaliacao + "VALUES (2, 1, NULL, 'WEG_1')", "23502");
+		verificarErro(inserirAvaliacao + "VALUES (2, 1, 'BOM', NULL)", "23502");
+
+		banco.execute(inserirAvaliacao + "VALUES (2, 1, 'MEDIO', 'WEG_2')");
+		assertThat(
+						banco.queryForMap(
+								"SELECT avaliacao::text AS avaliacao, local::text AS local FROM tb_avaliacao_cardapio"))
+				.containsEntry("avaliacao", "MEDIO")
+				.containsEntry("local", "WEG_2");
+	}
+
+	@Test
+	void devePreservarAvaliacaoDaV2QuandoAV3ForBloqueada() {
+		flyway().target("2").load().migrate();
+		inserirCardapioEColaborador();
+		banco.execute(
+				"""
+				INSERT INTO tb_avaliacao_cardapio (id_colaborador, id_cardapio, nota, comentario)
+				VALUES (2, 1, 3, 'Avaliação anterior à V3')
+				""");
+
+		assertThatThrownBy(() -> flyway().load().migrate())
+				.isInstanceOf(FlywayException.class)
+				.hasMessageContaining("A V3 encontrou avaliações existentes");
+		assertThat(banco.queryForMap("SELECT nota, comentario FROM tb_avaliacao_cardapio"))
+				.containsEntry("nota", 3)
+				.containsEntry("comentario", "Avaliação anterior à V3");
+		assertThat(
+						banco.queryForObject(
+								"SELECT to_regtype('public.avaliacao_enum')::text", String.class))
+				.isNull();
+		assertThat(
+						banco.queryForObject(
+								"SELECT to_regtype('public.local_refeicao')::text", String.class))
+				.isNull();
+		assertThat(
+						banco.queryForList(
+								"SELECT version FROM flyway_schema_history ORDER BY installed_rank",
+								String.class))
+				.containsExactly("1", "2");
 	}
 
 	@Test
@@ -203,7 +289,7 @@ class MigracaoDerTests {
 				WHERE cardapio.aprovado;
 				""");
 
-		Flyway flyway = flyway().load();
+		Flyway flyway = flyway().target("2").load();
 		assertThat(flyway.migrate().migrationsExecuted).isOne();
 		flyway.validate();
 		assertThat(flyway.migrate().migrationsExecuted).isZero();
@@ -308,6 +394,18 @@ class MigracaoDerTests {
 
 	private void aplicarV1() {
 		assertThat(flyway().target("1").load().migrate().migrationsExecuted).isOne();
+	}
+
+	private void inserirCardapioEColaborador() {
+		banco.execute(
+				"""
+				INSERT INTO tb_usuario (nome, email, senha_hash) VALUES
+					('Nutri', 'nutri@example.test', 'hash-teste'),
+					('Colaborador', 'colaborador@example.test', 'hash-teste');
+				INSERT INTO tb_nutricionista VALUES (1, 'N001', 'CRN001');
+				INSERT INTO tb_colaborador VALUES (2, 'C001');
+				INSERT INTO tb_cardapio (id_nutricionista, data) VALUES (1, DATE '2026-12-15');
+				""");
 	}
 
 	private void inserirNutricionistaDaV1() {
