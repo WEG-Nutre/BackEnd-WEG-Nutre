@@ -13,4 +13,5 @@ IFS= read -r python < "$diretorio/weg-python.txt" || {
     echo "Execute instalar-pre-commit.ps1 para ativar a verificacao de branches." >&2
     exit 1
 }
+"$python" -I "$diretorio/validar_branch.py" "$branch" || exit 1
 exec "$python" -I "$diretorio/check-merged-branch.py" "$branch"
