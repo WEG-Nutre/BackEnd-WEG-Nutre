@@ -11,6 +11,8 @@ if "--spotless" in sys.argv:
     goals = ["spotless:check"]
 elif "--checkstyle" in sys.argv:
     goals = ["checkstyle:check"]
+elif "--pmd" in sys.argv:
+    goals = ["pmd:check"]
 else:
     goals = ["clean", "test-compile"]
 
