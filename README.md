@@ -33,6 +33,24 @@ O hook local `prepare-commit-msg` bloqueia commits em `main` e `develop`, inclus
 git switch -c feat/consulta-cardapio
 ```
 
+### Mensagem do commit
+
+Se você instalou os hooks antes da inclusão de `commit-msg`, execute novamente
+`instalar-pre-commit.ps1`. O instalador usa os dois tipos de hook definidos em
+`.pre-commit-config.yaml`.
+
+O hook valida a primeira linha no formato `tipo(escopo): descrição` do POP-002.
+Use letras minúsculas, sem ponto final. O escopo aceita letras de a a z e números,
+com hífens entre palavras. O corpo e os rodapés podem usar maiúsculas.
+
+- Tipos aceitos: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci` e `chore`.
+- Exemplo: `ci(pre-commit): valida mensagens de commit`.
+- Mudança incompatível: `feat(database)!: altera estrutura de avaliação`.
+
+Se a mensagem for recusada, repita o commit com o título corrigido. Em merges
+locais, forneça um título nesse formato com `git merge -m` quando houver commit
+de merge. O hook local não valida mensagens geradas pelo GitHub.
+
 ### Uso diário
 
 Prepare os arquivos com `git add` e faça o commit normalmente. O Git aciona o hook antes de gravar o commit. Se uma verificação falhar, leia a mensagem, corrija o arquivo, rode `git add` novamente e repita o commit.
