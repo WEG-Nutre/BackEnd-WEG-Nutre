@@ -7,6 +7,25 @@ on:
 
 jobs:
   qualidade:
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: weg_nutre
+          POSTGRES_USER: weg_admin
+          POSTGRES_PASSWORD: senha_teste
+        ports:
+          - 15432:5432
+        options: >-
+          --health-cmd "pg_isready -U weg_admin -d weg_nutre"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:15432/weg_nutre
+      SPRING_DATASOURCE_USERNAME: weg_admin
+      SPRING_DATASOURCE_PASSWORD: senha_teste
     runs-on: ubuntu-latest
 
     steps:
