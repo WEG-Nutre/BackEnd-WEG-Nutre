@@ -80,6 +80,26 @@ O `spotless:apply` pode alterar inclusive arquivos fora do commit. Use `git add 
 
 O hook `java-compile` executa `clean test-compile` com o Maven Wrapper. Ele limpa os artefatos de build e recompila o código da aplicação e dos testes, inclusive em commits que removem código. A etapa termina na compilação dos testes.
 
+### Validação do pull request
+
+[Validação do PR](.github/workflows/validar-pr.yaml) roda ao abrir, editar, reabrir,
+enviar commits ou marcar o PR como pronto para revisão. Veja as pendências em
+**Checks**. Para corrigir o título ou a descrição, basta editar e salvar o PR.
+
+- Direcione a branch de tarefa para `develop` e a integração de `develop` para `main`.
+- Use o padrão dos commits no título, por exemplo `ci(github): valida dados do pull request`.
+  Cada commit que entra no destino também é conferido, exceto commits de merge.
+  O rodapé `BREAKING CHANGE:` é exigido nos commits com `!`, não no título do PR.
+- Preserve as seções do [modelo](.github/pull_request_template.md). Explique a alteração,
+  marque o tipo, informe `Refs #123` ou `Closes #123` e descreva como testar.
+  A verificação confere o formato da referência. Cabe ao revisor confirmar a issue.
+- Marque cada item do checklist ou explique a pendência na mesma linha, por exemplo
+  `- [ ] Todas as verificações do CI passaram. — Aguardando a primeira execução.`
+- Acima de 400 linhas adicionadas e removidas, preencha **Justificativa de tamanho**.
+  Evidências são opcionais. Comentários HTML do modelo não contam como preenchimento.
+
+Para rodar os testes dos validadores localmente, execute `python -B -m unittest discover -s hooks`.
+
 ### Pull requests e Docker
 
 O GitHub Actions configura o Python e o JDK 21 e executa os mesmos hooks a cada pull request. O resultado fica na aba **Checks**. O workflow está em [`.github/workflows/pre-commit.yaml`](.github/workflows/pre-commit.yaml).
