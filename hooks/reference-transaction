@@ -1,0 +1,25 @@
+#!/bin/sh
+# WEG-Nutre: validacao de criacao de branches
+[ "$1" = prepared ] || exit 0
+
+diretorio=$(dirname "$0")
+while read -r anterior novo ref; do
+    case "$ref" in
+        refs/heads/main|refs/heads/develop) continue ;;
+        refs/heads/*) ;;
+        *) continue ;;
+    esac
+
+    # O Git pode informar zeros no valor anterior em atualizacoes sem condicao.
+    # Confirme a ausencia da referencia antes de tratar como criacao.
+    case "$anterior" in *[!0]*) continue ;; esac
+    case "$novo" in *[!0]*) ;; *) continue ;; esac
+    git show-ref --verify --quiet "$ref" && continue
+
+    IFS= read -r python < "$diretorio/weg-python.txt" || {
+        echo "Execute instalar-pre-commit.ps1 para configurar a validacao." >&2
+        exit 1
+    }
+    "$python" -I "$diretorio/validar_branch.py" "${ref#refs/heads/}" --criacao </dev/null || exit 1
+done
+exit 0

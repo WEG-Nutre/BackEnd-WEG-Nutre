@@ -32,6 +32,12 @@ try {
         throw "Ja existe outro hook em $target. Revise-o antes de instalar."
     }
 
+    $refTarget = Join-Path $hooksDir 'reference-transaction'
+    if ((Test-Path -LiteralPath $refTarget) -and
+        -not (Select-String -LiteralPath $refTarget -SimpleMatch '# WEG-Nutre: validacao de criacao de branches' -Quiet)) {
+        throw "Ja existe outro hook em $refTarget. Revise-o antes de instalar."
+    }
+
     $python = Find-WegPython
     if (-not $python) {
         Install-WegPackage 'Python.Python.3.14'
@@ -51,6 +57,7 @@ try {
     $pythonFile = Join-Path $hooksDir 'weg-python.txt'
     [IO.File]::WriteAllText($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($pythonFile), $python + "`n", [Text.UTF8Encoding]::new($false))
     Copy-Item -LiteralPath $guard -Destination $target -Force
+    Copy-Item -LiteralPath 'hooks/reference-transaction' -Destination $refTarget -Force
     & $python -m pre_commit run --all-files
     if ($LASTEXITCODE -ne 0) { throw 'Verificacoes falharam. Corrija os erros acima e repita a instalacao.' }
     Write-Host 'Backend pronto para desenvolver. Hooks ativos e compilacao Java aprovada.'

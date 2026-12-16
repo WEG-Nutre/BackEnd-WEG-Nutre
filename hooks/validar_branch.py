@@ -13,11 +13,13 @@ def valido(branch):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
+    criacao = sys.argv[2:] == ["--criacao"]
+    if len(sys.argv) != 2 and not criacao:
         sys.exit("Uso: python validar_branch.py <branch>")
     if not valido(sys.argv[1]):
+        erro = "Criacao de branch bloqueada" if criacao else "Commit bloqueado"
         sys.exit(
-            f"Commit bloqueado: nome de branch invalido ({sys.argv[1]}).\n"
+            f"{erro}: nome de branch invalido ({sys.argv[1]}).\n"
             "POP-002: use tipo/descricao-curta, com minusculas sem acentos, numeros e hifens.\n"
             f"Tipos permitidos: {', '.join(TIPOS)}.\n"
             "Exemplo: feat/consulta-cardapio"
