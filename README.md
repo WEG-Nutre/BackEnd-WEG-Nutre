@@ -12,7 +12,7 @@ Aguarde a mensagem **Backend pronto para desenvolver**. O script instala o pre-c
 
 O instalador usa o WinGet se precisar baixar o Python. O instalador e o pre-commit usam o Maven Wrapper para compilar o código localmente.
 
-O Maven Wrapper procura um JDK 21 instalado. Se necessário, baixa o Eclipse Temurin 21, confere o SHA-256 e guarda o JDK em `%LOCALAPPDATA%\WEG-Nutre\jdk-21`. O primeiro download requer acesso à API do Adoptium e ao GitHub. A seleção vale para o Maven Wrapper. Confira com `.\mvnw.cmd --version`. O comando `java -version` mostra o Java padrão do terminal, que pode ser diferente.
+O Maven Wrapper procura um JDK 21 instalado. Se necessário, baixa o Eclipse Temurin 21, confere o SHA-256 e guarda o JDK em `%LOCALAPPDATA%\WEG-Nutre\jdk-21`. O primeiro download requer acesso à API do Adoptium e ao GitHub. A seleção vale para o Maven Wrapper. Confira com `.\mvnw.cmd --version`. O comando `java -version` mostra o Java padrão do terminal, que pode ser .
 
 ### Executar o backend e o PostgreSQL
 

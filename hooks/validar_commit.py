@@ -1,28 +1,69 @@
-"""Valida o título do commit conforme a seção 5 do POP-002."""
+"""Valida mensagens de commit conforme o POP-002 e as convenções locais."""
 
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
 
 TIPOS = "feat|fix|docs|style|refactor|perf|test|build|ci|chore"
-TITULO = re.compile(rf"({TIPOS})\([a-z0-9]+(?:-[a-z0-9]+)*\)!?: (\S.*)")
+TITULO = re.compile(
+    rf"({TIPOS})\((?P<escopo>[a-z0-9]+(?:-[a-z0-9]+)*)\)(?P<quebra>!)?: (?P<descricao>\S.*)"
+)
+# Limites locais propostos para tornar verificável a seção 5.4 do POP-002.
+MAX_TITULO = 72
+MIN_DESCRICAO = 10
+ESCOPOS_GENERICOS = {"x", "xxx", "geral", "coisas", "misc", "tmp"}
+GENERICA = re.compile(
+    r"(?:(?:pequenos?|pequenas?) )?"
+    r"(?:ajusta|ajustes?|atualiza|atualizac(?:ao|oes)|corrige|correc(?:ao|oes)|"
+    r"alterac(?:ao|oes)|mudancas?|melhorias?|testes?|updates?|fix|wip)"
+    r"(?: gerais| diversos| diversas| no codigo| de bugs| bugs| erros)?[.!?]*"
+)
+QUEBRA = re.compile(r"BREAKING CHANGE:[ \t]+\S.*")
 
 
-def valido(titulo):
+def erro_validacao(mensagem):
+    linhas = mensagem.splitlines()
+    titulo = linhas[0] if linhas else ""
     resultado = TITULO.fullmatch(titulo)
-    if not resultado or titulo != titulo.rstrip() or titulo.endswith("."):
-        return False
-    descricao = resultado.group(2)
-    return descricao == descricao.lower() and any(c.isalpha() for c in descricao)
+    if not resultado:
+        return f"Use tipo(escopo): descricao. Tipos: {TIPOS.replace('|', ', ')}."
+    if len(titulo) > MAX_TITULO:
+        return f"O titulo tem {len(titulo)} caracteres. Use no maximo {MAX_TITULO}."
+    if resultado["escopo"] in ESCOPOS_GENERICOS:
+        return "Escopo generico. Indique o modulo afetado."
+    descricao = resultado["descricao"]
+    if descricao != descricao.lower() or not any(c.isalpha() for c in descricao):
+        return "Escreva a descricao com letras minusculas."
+    if titulo.endswith("."):
+        return "Remova o ponto final do titulo."
+    if re.search(r"  |[^\S ]| $", descricao):
+        return "Use apenas um espaco entre palavras e nenhum no final."
+    sem_acentos = "".join(
+        c for c in unicodedata.normalize("NFD", descricao) if not unicodedata.combining(c)
+    )
+    if GENERICA.fullmatch(sem_acentos):
+        return "Descricao generica. Explique o que mudou."
+    if len(descricao) < MIN_DESCRICAO:
+        return f"Use pelo menos {MIN_DESCRICAO} caracteres na descricao."
+
+    marcadores = [linha for linha in linhas[1:] if linha.startswith("BREAKING CHANGE:")]
+    if resultado["quebra"] and not marcadores:
+        return "Explique a incompatibilidade em uma linha BREAKING CHANGE: descricao."
+    if marcadores and not resultado["quebra"]:
+        return "Inclua ! depois do escopo para sinalizar a incompatibilidade."
+    if any(not QUEBRA.fullmatch(linha) for linha in marcadores):
+        return "Descreva a incompatibilidade depois de BREAKING CHANGE:."
+    return None
+
+
+def valido(mensagem):
+    return erro_validacao(mensagem) is None
 
 
 if __name__ == "__main__":
     mensagem = Path(sys.argv[1]).read_text(encoding="utf-8-sig")
-    if not valido(mensagem.partition("\n")[0]):
-        sys.exit(
-            "Commit bloqueado pelo POP-002. Use tipo(escopo): descricao\n"
-            "Use minusculas, escopo com letras, numeros ou hifens e sem ponto final.\n"
-            f"Tipos permitidos: {TIPOS.replace('|', ', ')}\n"
-            "Exemplo: fix(login): corrige validacao de senha"
-        )
+    erro = erro_validacao(mensagem)
+    if erro:
+        sys.exit(f"Commit bloqueado: {erro}\nExemplo: fix(login): corrige validacao de senha")
