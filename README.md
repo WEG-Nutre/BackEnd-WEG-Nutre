@@ -88,7 +88,7 @@ enviar commits ou marcar o PR como pronto para revisão. Veja as pendências em
 
 - Direcione a branch de tarefa para `develop` e a integração de `develop` para `main`.
 - Use o padrão dos commits no título, por exemplo `ci(github): valida dados do pull request`.
-  Cada commit que entra no destino também é conferido, exceto commits de merge.
+  O validador confere as mensagens de todos os commits que entram no destino, exceto merges.
   O rodapé `BREAKING CHANGE:` é exigido nos commits com `!`, não no título do PR.
 - Preserve as seções do [modelo](.github/pull_request_template.md). Explique a alteração,
   marque o tipo, informe `Refs #123` ou `Closes #123` e descreva como testar.
@@ -97,6 +97,12 @@ enviar commits ou marcar o PR como pronto para revisão. Veja as pendências em
   `- [ ] Todas as verificações do CI passaram. — Aguardando a primeira execução.`
 - Acima de 400 linhas adicionadas e removidas, preencha **Justificativa de tamanho**.
   Evidências são opcionais. Comentários HTML do modelo não contam como preenchimento.
+
+Na integração de `develop` para `main`, as mensagens de quatro commits anteriores
+ao hook de mensagens (#127) geram um aviso por commit no GitHub Actions.
+São os commits `420a919` (#121), `c892013` e `2a2d96d` (#125) e `7aeeb31` (#126).
+O [validador](hooks/validar_pr.py) compara os SHAs completos. Reutilizar uma dessas
+mensagens em outro commit continua bloqueando o PR. O hook local segue as regras do POP-002.
 
 Para rodar os testes dos validadores localmente, execute `python -B -m unittest discover -s hooks`.
 

@@ -20,6 +20,13 @@ PR = {
     "head": {"ref": "fix/custo-prato", "sha": "b" * 40},
     "base": {"ref": "develop", "sha": "a" * 40},
 }
+INTEGRACAO = {**PR, "head": {"ref": "develop"}, "base": {"ref": "main"}}
+LEGADOS = [
+    ("420a9194875936c1cb476eee646bb31de58db024", "chore: configura pre commit e bloqueia commits na develop e main"),
+    ("c892013f669bb4f149cf86116e937a5d099e5eca", "ci(github-actions): adiciona execução de testes automatizados e PMD"),
+    ("2a2d96db170f112f424edc8788507fb5c14583f3", "fix(ci): cria VM para executar o Postgre no actions"),
+    ("7aeeb3121c0b217ec127e23aa342b8fe261912af", "ci(pre-commit): adiciona análise estática com PMD antes dos commits"),
+]
 
 
 class ValidarPrTest(unittest.TestCase):
@@ -58,6 +65,42 @@ class ValidarPrTest(unittest.TestCase):
         self.assertTrue(self.conferir(head={"ref": "feature/Login"}))
         self.assertTrue(self.conferir(base={"ref": "main"}))
         self.assertFalse(self.conferir(head={"ref": "develop"}, base={"ref": "main"}))
+
+    @patch("builtins.print")
+    def test_integracao_emite_um_aviso_por_commit_legado(self, saida):
+        self.assertEqual(validar_pr.COMMITS_LEGADOS, {sha for sha, _ in LEGADOS})
+        self.assertEqual(validar_pr.validar(INTEGRACAO, 100, LEGADOS), [])
+        self.assertEqual(saida.call_count, 4)
+        for (sha, _), chamada in zip(LEGADOS, saida.call_args_list):
+            self.assertTrue(chamada.args[0].startswith("::warning::"))
+            self.assertIn(sha, chamada.args[0])
+
+    @patch("builtins.print")
+    def test_legados_continuam_bloqueados_fora_de_develop_para_main(self, saida):
+        for pr in (PR, {**PR, "base": {"ref": "main"}}, {**PR, "head": {"ref": "develop"}}):
+            with self.subTest(origem=pr["head"]["ref"], destino=pr["base"]["ref"]):
+                erros = validar_pr.validar(pr, 100, LEGADOS)
+                self.assertEqual(sum(e.startswith("Commit ") for e in erros), 4)
+        saida.assert_not_called()
+
+    @patch("builtins.print")
+    def test_mesma_mensagem_com_sha_abreviado_ou_diferente_continua_bloqueada(self, saida):
+        sha, mensagem = LEGADOS[0]
+        for outro in (sha[:9], sha[:-1] + "0"):
+            with self.subTest(sha=outro):
+                erros = validar_pr.validar(INTEGRACAO, 100, [(outro, mensagem)])
+                self.assertEqual(len(erros), 1)
+                self.assertIn(f"Commit {outro[:9]}", erros[0])
+        saida.assert_not_called()
+
+    @patch("builtins.print")
+    def test_aviso_nao_oculta_outros_erros_da_integracao(self, saida):
+        commits = [LEGADOS[0], ("f" * 40, "mensagem inválida"), LEGADOS[1]]
+        erros = validar_pr.validar(INTEGRACAO, 401, commits)
+        self.assertEqual(saida.call_count, 2)
+        self.assertEqual(len(erros), 2)
+        self.assertIn("401", erros[0])
+        self.assertIn("Commit fffffffff", erros[1])
 
     @patch("validar_pr.git")
     def test_soma_remocoes_ignora_binarios_e_confere_todos_os_commits(self, git):
