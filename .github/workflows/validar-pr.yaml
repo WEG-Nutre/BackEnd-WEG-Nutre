@@ -1,0 +1,26 @@
+name: Validação do PR
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validar-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Conferir descrição, branches e commits
+        run: python3 -B hooks/validar_pr.py
+      - name: Testar validadores
+        if: success() || failure()
+        run: python3 -B -m unittest discover -s hooks

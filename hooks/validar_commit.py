@@ -23,9 +23,14 @@ GENERICA = re.compile(
 QUEBRA = re.compile(r"BREAKING CHANGE:[ \t]+\S.*")
 
 
-def erro_validacao(mensagem):
-    linhas = mensagem.splitlines()
-    titulo = linhas[0] if linhas else ""
+def descricao_generica(descricao):
+    sem_acentos = "".join(
+        c for c in unicodedata.normalize("NFD", descricao.casefold()) if not unicodedata.combining(c)
+    )
+    return GENERICA.fullmatch(sem_acentos) is not None
+
+
+def erro_titulo(titulo):
     resultado = TITULO.fullmatch(titulo)
     if not resultado:
         return f"Use tipo(escopo): descricao. Tipos: {TIPOS.replace('|', ', ')}."
@@ -40,18 +45,25 @@ def erro_validacao(mensagem):
         return "Remova o ponto final do titulo."
     if re.search(r"  |[^\S ]| $", descricao):
         return "Use apenas um espaco entre palavras e nenhum no final."
-    sem_acentos = "".join(
-        c for c in unicodedata.normalize("NFD", descricao) if not unicodedata.combining(c)
-    )
-    if GENERICA.fullmatch(sem_acentos):
+    if descricao_generica(descricao):
         return "Descricao generica. Explique o que mudou."
     if len(descricao) < MIN_DESCRICAO:
         return f"Use pelo menos {MIN_DESCRICAO} caracteres na descricao."
+    return None
+
+
+def erro_validacao(mensagem):
+    linhas = mensagem.splitlines()
+    titulo = linhas[0] if linhas else ""
+    erro = erro_titulo(titulo)
+    if erro:
+        return erro
 
     marcadores = [linha for linha in linhas[1:] if linha.startswith("BREAKING CHANGE:")]
-    if resultado["quebra"] and not marcadores:
+    quebra = titulo.partition(":")[0].endswith("!")
+    if quebra and not marcadores:
         return "Explique a incompatibilidade em uma linha BREAKING CHANGE: descricao."
-    if marcadores and not resultado["quebra"]:
+    if marcadores and not quebra:
         return "Inclua ! depois do escopo para sinalizar a incompatibilidade."
     if any(not QUEBRA.fullmatch(linha) for linha in marcadores):
         return "Descreva a incompatibilidade depois de BREAKING CHANGE:."
