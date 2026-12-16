@@ -46,7 +46,7 @@ class MigracaoDerTests {
 	@Test
 	void deveCriarOTotalDeTabelasDoDerEmBancoVazio() {
 		Flyway flyway = flyway().load();
-		assertThat(flyway.migrate().migrationsExecuted).isEqualTo(3);
+		assertThat(flyway.migrate().migrationsExecuted).isEqualTo(4);
 		flyway.validate();
 
 		assertThat(
@@ -123,7 +123,7 @@ class MigracaoDerTests {
 					SELECT 1, 1, UNNEST(ENUM_RANGE(NULL::posicao_cardapio));
 				INSERT INTO tb_item_plano_producao (id_item_cardapio, porcoes_previstas) VALUES (1, 500);
 				INSERT INTO tb_avaliacao_cardapio (id_colaborador, id_cardapio, avaliacao, local)
-					VALUES (2, 1, 'BOM', 'WEG_1');
+					VALUES (2, 1, 'BOM', 'PF1');
 				INSERT INTO tb_registro_operacional (id_cardapio, publico_atendido, descarte_kg, sobras_producao_kg)
 					VALUES (1, 400, 0.1234, 1.2345);
 				INSERT INTO tb_limite_gasto_mensal (competencia, limite_media) VALUES (DATE '2026-12-01', 8.91);
@@ -160,7 +160,7 @@ class MigracaoDerTests {
 		verificarErro(
 				"""
 				INSERT INTO tb_avaliacao_cardapio (id_colaborador, id_cardapio, avaliacao, local)
-				VALUES (2, 1, 'RUIM', 'WEG_2')
+				VALUES (2, 1, 'RUIM', 'PF2')
 				""",
 				"23505");
 		verificarErro(
@@ -180,7 +180,7 @@ class MigracaoDerTests {
 		inserirCardapioEColaborador();
 
 		Flyway flyway = flyway().load();
-		assertThat(flyway.migrate().migrationsExecuted).isOne();
+		assertThat(flyway.migrate().migrationsExecuted).isEqualTo(2);
 		flyway.validate();
 
 		assertThat(
@@ -206,23 +206,23 @@ class MigracaoDerTests {
 						banco.queryForList(
 								"SELECT UNNEST(ENUM_RANGE(NULL::public.local_refeicao))::text",
 								String.class))
-				.containsExactly("WEG_1", "WEG_2");
+				.containsExactly("PF1", "PF2");
 
 		String inserirAvaliacao =
 				"""
 				INSERT INTO tb_avaliacao_cardapio (id_colaborador, id_cardapio, avaliacao, local)
 				""";
-		verificarErro(inserirAvaliacao + "VALUES (2, 1, 'EXCELENTE', 'WEG_1')", "22P02");
-		verificarErro(inserirAvaliacao + "VALUES (2, 1, 'BOM', 'WEG_3')", "22P02");
-		verificarErro(inserirAvaliacao + "VALUES (2, 1, NULL, 'WEG_1')", "23502");
+		verificarErro(inserirAvaliacao + "VALUES (2, 1, 'EXCELENTE', 'PF1')", "22P02");
+		verificarErro(inserirAvaliacao + "VALUES (2, 1, 'BOM', 'PF3')", "22P02");
+		verificarErro(inserirAvaliacao + "VALUES (2, 1, NULL, 'PF1')", "23502");
 		verificarErro(inserirAvaliacao + "VALUES (2, 1, 'BOM', NULL)", "23502");
 
-		banco.execute(inserirAvaliacao + "VALUES (2, 1, 'MEDIO', 'WEG_2')");
+		banco.execute(inserirAvaliacao + "VALUES (2, 1, 'MEDIO', 'PF2')");
 		assertThat(
 						banco.queryForMap(
 								"SELECT avaliacao::text AS avaliacao, local::text AS local FROM tb_avaliacao_cardapio"))
 				.containsEntry("avaliacao", "MEDIO")
-				.containsEntry("local", "WEG_2");
+				.containsEntry("local", "PF2");
 	}
 
 	@Test
