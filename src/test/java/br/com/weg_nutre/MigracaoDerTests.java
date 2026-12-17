@@ -46,7 +46,7 @@ class MigracaoDerTests {
 	@Test
 	void deveCriarOTotalDeTabelasDoDerEmBancoVazio() {
 		Flyway flyway = flyway().load();
-		assertThat(flyway.migrate().migrationsExecuted).isEqualTo(4);
+		assertThat(flyway.migrate().migrationsExecuted).isEqualTo(5);
 		flyway.validate();
 
 		assertThat(
@@ -118,6 +118,10 @@ class MigracaoDerTests {
 				INSERT INTO tb_prato (nome, porcao_gramas, categoria) VALUES ('Arroz', 80, 'BASE');
 				INSERT INTO tb_ingrediente (nome, preco_referencia, unidade_referencia, quantidade_referencia)
 					VALUES ('Arroz cru', 6, 'QUILOGRAMA', 1);
+				INSERT INTO tb_prato (nome, porcao_gramas, categoria) VALUES ('Arroz integral', 80, 'BASE');
+				INSERT INTO tb_prato_ingrediente
+					(id_prato, id_ingrediente, quantidade_por_porcao, unidade_usada)
+					VALUES (1, 1, 50, 'GRAMA'), (2, 1, 50, 'GRAMA');
 				INSERT INTO tb_ingrediente_alergeno VALUES (1, 'SOJA');
 				INSERT INTO tb_item_cardapio (id_cardapio, id_prato, posicao)
 					SELECT 1, 1, UNNEST(ENUM_RANGE(NULL::posicao_cardapio));
@@ -152,6 +156,13 @@ class MigracaoDerTests {
 		verificarErro("INSERT INTO tb_chefe VALUES (99)", "23503");
 		verificarErro("INSERT INTO tb_ingrediente_alergeno VALUES (1, 'SOJA')", "23505");
 		verificarErro(
+				"""
+				INSERT INTO tb_prato_ingrediente
+					(id_prato, id_ingrediente, quantidade_por_porcao, unidade_usada)
+				VALUES (1, 1, 60, 'GRAMA')
+				""",
+				"23505");
+		verificarErro(
 				"INSERT INTO tb_item_cardapio (id_cardapio, id_prato, posicao) VALUES (1, 1, 'OVO')",
 				"23505");
 		verificarErro(
@@ -180,7 +191,7 @@ class MigracaoDerTests {
 		inserirCardapioEColaborador();
 
 		Flyway flyway = flyway().load();
-		assertThat(flyway.migrate().migrationsExecuted).isEqualTo(2);
+		assertThat(flyway.migrate().migrationsExecuted).isEqualTo(3);
 		flyway.validate();
 
 		assertThat(
