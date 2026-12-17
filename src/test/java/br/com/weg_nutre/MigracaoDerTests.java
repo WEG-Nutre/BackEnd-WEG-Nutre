@@ -46,15 +46,15 @@ class MigracaoDerTests {
 	@Test
 	void deveCriarOTotalDeTabelasDoDerEmBancoVazio() {
 		Flyway flyway = flyway().load();
-		assertThat(flyway.migrate().migrationsExecuted).isEqualTo(4);
+		assertThat(flyway.migrate().migrationsExecuted).isEqualTo(5);
 		flyway.validate();
 
 		assertThat(
 						banco.queryForList(
 								"""
-				SELECT table_name FROM information_schema.tables
-				WHERE table_schema = 'public' AND table_name <> 'flyway_schema_history'
-				""",
+		SELECT table_name FROM information_schema.tables
+		WHERE table_schema = 'public' AND table_name <> 'flyway_schema_history'
+		""",
 								String.class))
 				.containsExactlyInAnyOrder(
 						"tb_usuario",
@@ -75,17 +75,17 @@ class MigracaoDerTests {
 		assertThat(
 						banco.queryForObject(
 								"""
-				SELECT COUNT(*) FROM information_schema.columns
-				WHERE table_schema = 'public' AND data_type = 'bigint' AND identity_generation = 'ALWAYS'
-				""",
+		SELECT COUNT(*) FROM information_schema.columns
+		WHERE table_schema = 'public' AND data_type = 'bigint' AND identity_generation = 'ALWAYS'
+		""",
 								Integer.class))
 				.isEqualTo(10);
 		assertThat(
 						banco.queryForList(
 								"""
-				SELECT enumlabel::text FROM pg_enum
-				WHERE enumtypid = 'public.posicao_cardapio'::regtype
-				""",
+		SELECT enumlabel::text FROM pg_enum
+		WHERE enumtypid = 'public.posicao_cardapio'::regtype
+		""",
 								String.class))
 				.containsExactlyInAnyOrder(
 						"PROTEINA_1",
@@ -180,15 +180,15 @@ class MigracaoDerTests {
 		inserirCardapioEColaborador();
 
 		Flyway flyway = flyway().load();
-		assertThat(flyway.migrate().migrationsExecuted).isEqualTo(2);
+		assertThat(flyway.migrate().migrationsExecuted).isEqualTo(3);
 		flyway.validate();
 
 		assertThat(
 						banco.queryForList(
 								"""
-				SELECT column_name FROM information_schema.columns
-				WHERE table_schema = 'public' AND table_name = 'tb_avaliacao_cardapio'
-				""",
+		SELECT column_name FROM information_schema.columns
+		WHERE table_schema = 'public' AND table_name = 'tb_avaliacao_cardapio'
+		""",
 								String.class))
 				.containsExactlyInAnyOrder(
 						"id_avaliacao",
@@ -299,10 +299,10 @@ class MigracaoDerTests {
 		assertThat(
 						banco.queryForObject(
 								"""
-				SELECT usuario.senha_hash
-				FROM tb_usuario usuario JOIN tb_nutricionista nutricionista USING (id_usuario)
-				WHERE nutricionista.crn = 'CRN001'
-				""",
+		SELECT usuario.senha_hash
+		FROM tb_usuario usuario JOIN tb_nutricionista nutricionista USING (id_usuario)
+		WHERE nutricionista.crn = 'CRN001'
+		""",
 								String.class))
 				.isEqualTo("hash-nutri");
 		assertThat(banco.queryForObject("SELECT COUNT(*) FROM tb_ti", Integer.class)).isOne();
@@ -320,12 +320,12 @@ class MigracaoDerTests {
 		assertThat(
 						banco.queryForObject(
 								"""
-				SELECT COUNT(*)
-				FROM legado_v1.mapa_identificador mapa
-				JOIN legado_v1.tb_ingrediente antigo ON antigo.id_ingrediente = mapa.id_v1
-				JOIN tb_ingrediente novo ON novo.id_ingrediente = mapa.id_v2
-				WHERE mapa.tabela_v1 = 'tb_ingrediente' AND antigo.nome = novo.nome
-				""",
+		SELECT COUNT(*)
+		FROM legado_v1.mapa_identificador mapa
+		JOIN legado_v1.tb_ingrediente antigo ON antigo.id_ingrediente = mapa.id_v1
+		JOIN tb_ingrediente novo ON novo.id_ingrediente = mapa.id_v2
+		WHERE mapa.tabela_v1 = 'tb_ingrediente' AND antigo.nome = novo.nome
+		""",
 								Integer.class))
 				.isOne();
 		assertThat(banco.queryForObject("SELECT data::text FROM tb_cardapio", String.class))
