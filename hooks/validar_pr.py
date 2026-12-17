@@ -12,6 +12,13 @@ import validar_commit
 
 MODELO = Path(__file__).resolve().parents[1] / ".github/pull_request_template.md"
 ISSUE = re.compile(r"(?i)\b(?:closes|refs)\s+#[1-9][0-9]*\b")
+# Commits anteriores ao hook de mensagens (#127), identificados pelo SHA completo.
+COMMITS_LEGADOS = frozenset({
+    "420a9194875936c1cb476eee646bb31de58db024",  # PR #121
+    "c892013f669bb4f149cf86116e937a5d099e5eca",  # PR #125
+    "2a2d96db170f112f424edc8788507fb5c14583f3",  # PR #125
+    "7aeeb3121c0b217ec127e23aa342b8fe261912af",  # PR #126
+})
 
 
 def secoes(texto):
@@ -67,7 +74,11 @@ def validar(pr, linhas, commits):
         erros.append(f"Justificativa de tamanho — explique por que manter as {linhas} linhas juntas.")
     for sha, mensagem in commits:
         erro = validar_commit.erro_validacao(mensagem)
-        if erro:
+        if not erro:
+            continue
+        if origem == "develop" and destino == "main" and sha in COMMITS_LEGADOS:
+            print(f"::warning::Commit legado {sha} em develop → main — {erro}")
+        else:
             erros.append(f"Commit {sha[:9]} — {erro}")
     return erros
 
@@ -93,4 +104,4 @@ if __name__ == "__main__":
         print(f"::error::{erro}")
     if erros:
         raise SystemExit(1)
-    print("Título, branches, descrição, checklist, tamanho e commits aprovados.")
+    print("Validação do PR concluída sem erros bloqueantes.")
