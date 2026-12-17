@@ -9,5 +9,4 @@ public class WegNutreApplication {
 	public static void main(String[] args) {
 		SpringApplication.run(WegNutreApplication.class, args);
 	}
-
 }
