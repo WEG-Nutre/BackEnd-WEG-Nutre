@@ -1,5 +1,138 @@
 # Backend WEG-Nutre
 
+## Estrutura de pacotes
+
+O backend segue a arquitetura monolítica modular. A classe `WegNutreApplication.java`
+inicia a aplicação Spring Boot. Em `src/main/java/br/com/weg_nutre`, cada módulo
+agrupa as camadas de um domínio de negócio, como `cardapio.service`.
+
+<details>
+<summary>Ver árvore de pacotes planejada</summary>
+
+```text
+.
+└── src/
+    └── main/
+        └── java/
+            └── br.com.weg_nutre/
+                ├── WegNutreApplication.java
+                ├── config
+                ├── security
+                ├── shared/
+                │   ├── dto
+                │   ├── exception
+                │   ├── validation
+                │   └── util
+                ├── autenticacao/
+                │   ├── controller
+                │   ├── dto/
+                │   │   ├── request
+                │   │   └── response
+                │   ├── service
+                │   └── exception
+                ├── usuario/
+                │   ├── controller
+                │   ├── dto/
+                │   │   ├── request
+                │   │   └── response
+                │   ├── entity
+                │   ├── enums
+                │   ├── repository
+                │   ├── service
+                │   ├── mapper
+                │   └── exception
+                ├── ingrediente/
+                │   ├── controller
+                │   ├── dto/
+                │   │   ├── request
+                │   │   └── response
+                │   ├── entity
+                │   ├── enums
+                │   ├── repository
+                │   ├── service
+                │   ├── mapper
+                │   └── exception
+                ├── prato/
+                │   ├── controller
+                │   ├── dto/
+                │   │   ├── request
+                │   │   └── response
+                │   ├── entity
+                │   ├── enums
+                │   ├── repository
+                │   ├── service
+                │   ├── mapper
+                │   └── exception
+                ├── cardapio/
+                │   ├── controller
+                │   ├── dto/
+                │   │   ├── request
+                │   │   └── response
+                │   ├── entity
+                │   ├── enums
+                │   ├── repository
+                │   ├── service
+                │   ├── mapper
+                │   └── exception
+                ├── custo/
+                │   ├── controller
+                │   ├── dto/
+                │   │   ├── request
+                │   │   └── response
+                │   ├── entity
+                │   ├── repository
+                │   ├── service
+                │   ├── mapper
+                │   └── exception
+                ├── producao/
+                │   ├── controller
+                │   ├── dto/
+                │   │   ├── request
+                │   │   └── response
+                │   ├── entity
+                │   ├── repository
+                │   ├── service
+                │   ├── mapper
+                │   └── exception
+                ├── registrooperacional/
+                │   ├── controller
+                │   ├── dto/
+                │   │   ├── request
+                │   │   └── response
+                │   ├── entity
+                │   ├── repository
+                │   ├── service
+                │   ├── mapper
+                │   └── exception
+                ├── desperdicio/
+                │   ├── controller
+                │   ├── dto/
+                │   │   └── response
+                │   ├── service
+                │   ├── mapper
+                │   └── exception
+                └── avaliacao/
+                    ├── controller
+                    ├── dto/
+                    │   ├── request
+                    │   └── response
+                    ├── entity
+                    ├── repository
+                    ├── service
+                    ├── mapper
+                    └── exception
+```
+
+</details>
+
+Crie cada pacote junto com sua primeira implementação. Para consultar dados de outro
+módulo, use o serviço responsável. Por exemplo, `CardapioService` consulta
+`PratoService`, que acessa `PratoRepository`. Cada módulo mantém seus repositórios
+para uso interno.
+
+Reserve `config` para configurações globais, `security` para a infraestrutura de
+segurança e `shared` para componentes usados por mais de um módulo.
+
 ## Preparar o backend no Windows
 
 Clone o repositório normalmente. Abra o terminal PowerShell da IntelliJ IDEA na pasta que contém o `pom.xml` e execute **uma vez por clone**.
