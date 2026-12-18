@@ -96,15 +96,16 @@ class MapeamentoJpaTests {
 		Ingrediente ingrediente = ingrediente(contemAcucar);
 		ingrediente.getAlergenos().addAll(Set.of(Alergeno.LEITE, Alergeno.SOJA));
 		em.persist(ingrediente);
-		Prato prato = prato();
-		prato.setContemAcucar(contemAcucar);
+		Prato prato = prato(contemAcucar);
 		em.persist(prato);
 		em.persist(compor(prato, ingrediente));
+		assertThat(prato.listarAlergenos())
+				.containsExactlyInAnyOrder(Alergeno.LEITE, Alergeno.SOJA);
 		em.flush();
 		em.clear();
 
 		Prato salvo = em.find(Prato.class, prato.getId());
-		assertThat(salvo.getContemAcucar()).isEqualTo(contemAcucar);
+		assertThat(salvo.isContemAcucar()).isEqualTo(contemAcucar);
 		assertThat(salvo.getCategoria()).isEqualTo(CategoriaPrato.SOBREMESA);
 		assertThat(salvo.getCalorias()).isNull();
 		assertThat(salvo.listarAlergenos())
@@ -122,7 +123,7 @@ class MapeamentoJpaTests {
 	@Test
 	void deveRecusarIngredienteRepetidoNaMesmaReceita() {
 		Ingrediente ingrediente = ingrediente(false);
-		Prato prato = prato();
+		Prato prato = prato(false);
 		em.persist(ingrediente);
 		em.persist(prato);
 		em.persist(compor(prato, ingrediente));
@@ -187,7 +188,7 @@ class MapeamentoJpaTests {
 		cardapio.setData(LocalDate.of(2026, 12, 17));
 		cardapio.setNutricionista(nutricionista);
 		em.persist(cardapio);
-		Prato prato = prato();
+		Prato prato = prato(false);
 		em.persist(prato);
 		ItemCardapio item = new ItemCardapio();
 		item.setCardapio(cardapio);
@@ -259,8 +260,8 @@ class MapeamentoJpaTests {
 		return ingrediente;
 	}
 
-	private static Prato prato() {
-		Prato prato = new Prato();
+	private static Prato prato(boolean contemAcucar) {
+		Prato prato = new Prato(contemAcucar);
 		prato.setNome("Pudim");
 		prato.setCategoria(CategoriaPrato.SOBREMESA);
 		prato.setPorcaoGramas(new BigDecimal("80.125"));
@@ -269,10 +270,10 @@ class MapeamentoJpaTests {
 
 	private static PratoIngrediente compor(Prato prato, Ingrediente ingrediente) {
 		PratoIngrediente item = new PratoIngrediente();
-		item.setPrato(prato);
 		item.setIngrediente(ingrediente);
 		item.setQuantidadePorPorcao(new BigDecimal("20.1234"));
 		item.setUnidadeUsada(UnidadeMedida.MILILITRO);
+		prato.adicionarIngrediente(item);
 		return item;
 	}
 }

@@ -61,4 +61,17 @@ public class PratoIngrediente {
 	@JdbcTypeCode(SqlTypes.NAMED_ENUM)
 	@Column(name = "unidade_usada", nullable = false, columnDefinition = "unidade_medida")
 	private UnidadeMedida unidadeUsada;
+
+	public void setPrato(Prato novoPrato) {
+		if (prato == novoPrato) {
+			return;
+		}
+		if (prato != null) {
+			prato.desvincularIngrediente(this);
+		}
+		prato = novoPrato;
+		if (prato != null) {
+			prato.vincularIngrediente(this);
+		}
+	}
 }

@@ -15,17 +15,20 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import lombok.AccessLevel;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 @Getter
 @Setter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
 @Table(name = "tb_prato", schema = "public")
 public class Prato {
@@ -62,8 +65,8 @@ public class Prato {
 	@Column(name = "carboidratos", precision = 12, scale = 3)
 	private BigDecimal carboidratos;
 
-	@Column(name = "contem_acucar")
-	private Boolean contemAcucar;
+	@Column(name = "contem_acucar", nullable = false)
+	private boolean contemAcucar;
 
 	@Column(name = "modo_de_preparo", columnDefinition = "text")
 	private String modoDePreparo;
@@ -77,7 +80,28 @@ public class Prato {
 	private CategoriaPrato categoria;
 
 	@OneToMany(mappedBy = "prato")
+	@Setter(AccessLevel.NONE)
 	private List<PratoIngrediente> ingredientes = new ArrayList<>();
+
+	public Prato(boolean contemAcucar) {
+		this.contemAcucar = contemAcucar;
+	}
+
+	public List<PratoIngrediente> getIngredientes() {
+		return Collections.unmodifiableList(ingredientes);
+	}
+
+	public void adicionarIngrediente(PratoIngrediente item) {
+		item.setPrato(this);
+	}
+
+	void vincularIngrediente(PratoIngrediente item) {
+		ingredientes.add(item);
+	}
+
+	void desvincularIngrediente(PratoIngrediente item) {
+		ingredientes.remove(item);
+	}
 
 	public Set<Alergeno> listarAlergenos() {
 		Set<Alergeno> alergenos = new HashSet<>();
