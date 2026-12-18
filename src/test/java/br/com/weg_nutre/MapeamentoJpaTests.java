@@ -30,6 +30,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Set;
 import org.hibernate.exception.ConstraintViolationException;
@@ -175,34 +176,89 @@ class MapeamentoJpaTests {
 	}
 
 	@Test
-	void deveRelacionarCardapioComProducaoRegistroEAvaliacao() {
-		Nutricionista nutricionista = usuario(new Nutricionista(), "nutri");
-		nutricionista.setMatricula("N01");
-		nutricionista.setCrn("CRN01");
-		em.persist(nutricionista);
+	void deveIniciarEmMontagemSemCustoOuPorcaoAprovados() {
+		Cardapio cardapio = criarCardapio();
+		ItemCardapio item = adicionarPrato(cardapio, PosicaoCardapio.SOBREMESA);
+		assertThat(cardapio.getItens()).containsExactly(item);
+		em.flush();
+		em.clear();
+
+		Cardapio salvo = em.find(Cardapio.class, cardapio.getId());
+		assertThat(salvo.getStatus()).isEqualTo(StatusCardapio.EM_MONTAGEM);
+		assertThat(salvo.getRefeicoesPlanejadas()).isNull();
+		assertThat(salvo.getNutricionista().getCrn()).isEqualTo("CRN01");
+		ItemCardapio sobremesa = salvo.getItens().getFirst();
+		assertThat(sobremesa.getCustoAprovadoPorPorcao()).isNull();
+		assertThat(sobremesa.getPorcaoGramas()).isNull();
+	}
+
+	@Test
+	void devePreservarEstadoProntoAoAjustarProducaoAntesDaAprovacao() {
+		Cardapio cardapio = criarCardapio();
+		ItemPlanoProducao plano = planejarCardapio(cardapio).get(PosicaoCardapio.SOBREMESA);
+		em.flush();
+		em.clear();
+
+		ItemPlanoProducao editado = em.find(ItemPlanoProducao.class, plano.getId());
+		editado.setPorcoesPrevistas(95);
+		em.flush();
+		em.clear();
+
+		ItemPlanoProducao salvo = em.find(ItemPlanoProducao.class, plano.getId());
+		assertThat(salvo.getPorcoesPrevistas()).isEqualTo(95);
+		ItemCardapio item = salvo.getItemCardapio();
+		assertThat(item.getCardapio().getId()).isEqualTo(cardapio.getId());
+		assertThat(item.getCardapio().getStatus()).isEqualTo(StatusCardapio.PRONTO_PARA_APROVACAO);
+		assertThat(item.getPosicao()).isEqualTo(PosicaoCardapio.SOBREMESA);
+		assertThat(item.getCustoAprovadoPorPorcao()).isNull();
+		assertThat(item.getPorcaoGramas()).isNull();
+	}
+
+	@Test
+	void devePreservarCustoEPorcaoAprovadosQuandoOCatalogoMudar() {
+		Cardapio cardapio = criarCardapio();
+		ItemCardapio item =
+				planejarCardapio(cardapio).get(PosicaoCardapio.SOBREMESA).getItemCardapio();
+		Ingrediente ingrediente = ingrediente(false);
+		ingrediente.setPrecoReferencia(new BigDecimal("12.3450"));
+		em.persist(ingrediente);
+		PratoIngrediente receita = compor(item.getPrato(), ingrediente);
+		receita.setQuantidadePorPorcao(new BigDecimal("100.0000"));
+		em.persist(receita);
+		gravarValoresAprovados(cardapio);
+		em.flush();
+		em.clear();
+
+		em.find(Ingrediente.class, ingrediente.getId())
+				.setPrecoReferencia(new BigDecimal("20.0000"));
+		em.find(Prato.class, item.getPrato().getId()).setPorcaoGramas(new BigDecimal("120.000"));
+		em.flush();
+		em.clear();
+
+		ItemCardapio salvo = em.find(ItemCardapio.class, item.getId());
+		assertThat(salvo.getCardapio().getStatus()).isEqualTo(StatusCardapio.APROVADO);
+		assertThat(salvo.getPrato().getPorcaoGramas()).isEqualByComparingTo("120.000");
+		assertThat(
+						salvo.getPrato()
+								.getIngredientes()
+								.getFirst()
+								.getIngrediente()
+								.getPrecoReferencia())
+				.isEqualByComparingTo("20.0000");
+		assertThat(salvo.getCustoAprovadoPorPorcao()).isEqualByComparingTo("1.2345");
+		assertThat(salvo.getPorcaoGramas()).isEqualByComparingTo("80.125");
+	}
+
+	@Test
+	void deveRelacionarRegistroEAvaliacaoAoCardapioAprovado() {
+		Cardapio cardapio = criarCardapio();
+		planejarCardapio(cardapio);
+		gravarValoresAprovados(cardapio);
+		em.flush();
+
 		Colaborador colaborador = usuario(new Colaborador(), "colaborador");
 		colaborador.setMatricula("C01");
 		em.persist(colaborador);
-
-		Cardapio cardapio = new Cardapio();
-		cardapio.setData(LocalDate.of(2026, 12, 17));
-		cardapio.setNutricionista(nutricionista);
-		em.persist(cardapio);
-		Prato prato = prato(false);
-		em.persist(prato);
-		ItemCardapio item = new ItemCardapio();
-		item.setCardapio(cardapio);
-		item.setPrato(prato);
-		item.setPosicao(PosicaoCardapio.SOBREMESA);
-		item.setPorcaoGramas(new BigDecimal("80.125"));
-		item.setCustoAprovadoPorPorcao(new BigDecimal("1.2345"));
-		em.persist(item);
-
-		ItemPlanoProducao producao = new ItemPlanoProducao();
-		producao.setItemCardapio(item);
-		producao.setPorcoesPrevistas(100);
-		em.persist(producao);
-
 		RegistroOperacional registro = new RegistroOperacional();
 		registro.setCardapio(cardapio);
 		registro.setPublicoAtendido(95);
@@ -220,20 +276,11 @@ class MapeamentoJpaTests {
 		em.clear();
 
 		Cardapio salvo = em.find(Cardapio.class, cardapio.getId());
-		assertThat(salvo.getNutricionista().getCrn()).isEqualTo("CRN01");
-		assertThat(salvo.getStatus()).isEqualTo(StatusCardapio.EM_MONTAGEM);
-		assertThat(salvo.getRefeicoesPlanejadas()).isNull();
-		assertThat(salvo.getItens()).hasSize(1);
-		ItemPlanoProducao plano = em.find(ItemPlanoProducao.class, producao.getId());
-		assertThat(plano.getPorcoesPrevistas()).isEqualTo(100);
-		assertThat(plano.getItemCardapio()).isSameAs(salvo.getItens().getFirst());
-		assertThat(plano.getItemCardapio().getPrato().getId()).isEqualTo(prato.getId());
-		assertThat(plano.getItemCardapio().getPosicao()).isEqualTo(PosicaoCardapio.SOBREMESA);
-		assertThat(plano.getItemCardapio().getPorcaoGramas()).isEqualByComparingTo("80.125");
-		assertThat(plano.getItemCardapio().getCustoAprovadoPorPorcao())
-				.isEqualByComparingTo("1.2345");
+		assertThat(salvo.getStatus()).isEqualTo(StatusCardapio.APROVADO);
+		assertThat(salvo.getItens()).hasSize(PosicaoCardapio.values().length);
 		RegistroOperacional resultado = em.find(RegistroOperacional.class, registro.getId());
 		assertThat(resultado.getCardapio()).isSameAs(salvo);
+		assertThat(resultado.getPublicoAtendido()).isEqualTo(95);
 		assertThat(resultado.getDescarteKg()).isEqualByComparingTo("0.1234");
 		assertThat(resultado.getSobrasProducaoKg()).isEqualByComparingTo("0.4000");
 		AvaliacaoCardapio resposta = em.find(AvaliacaoCardapio.class, avaliacao.getId());
@@ -242,6 +289,67 @@ class MapeamentoJpaTests {
 		assertThat(resposta.getAvaliacao()).isEqualTo(AvaliacaoEnum.MEDIO);
 		assertThat(resposta.getLocal()).isEqualTo(LocalRefeicao.PF2);
 		assertThat(resposta.getComentario()).isNull();
+	}
+
+	private Cardapio criarCardapio() {
+		Nutricionista nutricionista = usuario(new Nutricionista(), "nutri");
+		nutricionista.setMatricula("N01");
+		nutricionista.setCrn("CRN01");
+		em.persist(nutricionista);
+		Cardapio cardapio = new Cardapio();
+		cardapio.setData(LocalDate.of(2025, 12, 17));
+		cardapio.setNutricionista(nutricionista);
+		em.persist(cardapio);
+		return cardapio;
+	}
+
+	private ItemCardapio adicionarPrato(Cardapio cardapio, PosicaoCardapio posicao) {
+		Prato prato = prato(posicao == PosicaoCardapio.SOBREMESA);
+		prato.setNome(posicao.name());
+		prato.setCategoria(
+				switch (posicao) {
+					case PROTEINA_1, PROTEINA_2 -> CategoriaPrato.PRINCIPAL;
+					case OVO -> CategoriaPrato.OPCAO;
+					case GUARNICAO -> CategoriaPrato.GUARNICAO;
+					case SALADA_1, SALADA_2, SALADA_3, SALADA_4 -> CategoriaPrato.SALADA;
+					case SOBREMESA -> CategoriaPrato.SOBREMESA;
+					case ARROZ_BRANCO, FEIJAO_PRETO, ARROZ_VARIAVEL -> CategoriaPrato.BASE;
+				});
+		em.persist(prato);
+		ItemCardapio item = new ItemCardapio();
+		item.setPrato(prato);
+		item.setPosicao(posicao);
+		cardapio.adicionarItem(item);
+		em.persist(item);
+		return item;
+	}
+
+	private EnumMap<PosicaoCardapio, ItemPlanoProducao> planejarCardapio(Cardapio cardapio) {
+		cardapio.setRefeicoesPlanejadas(100);
+		var planos = new EnumMap<PosicaoCardapio, ItemPlanoProducao>(PosicaoCardapio.class);
+		for (PosicaoCardapio posicao : PosicaoCardapio.values()) {
+			ItemPlanoProducao plano = new ItemPlanoProducao();
+			plano.setItemCardapio(adicionarPrato(cardapio, posicao));
+			plano.setPorcoesPrevistas(
+					switch (posicao) {
+						case PROTEINA_1 -> 60;
+						case PROTEINA_2 -> 50;
+						case OVO -> 10;
+						default -> 100;
+					});
+			em.persist(plano);
+			planos.put(posicao, plano);
+		}
+		cardapio.setStatus(StatusCardapio.PRONTO_PARA_APROVACAO);
+		return planos;
+	}
+
+	private void gravarValoresAprovados(Cardapio cardapio) {
+		for (ItemCardapio item : cardapio.getItens()) {
+			item.setPorcaoGramas(item.getPrato().getPorcaoGramas());
+			item.setCustoAprovadoPorPorcao(new BigDecimal("1.2345"));
+		}
+		cardapio.setStatus(StatusCardapio.APROVADO);
 	}
 
 	private static <T extends Usuario> T usuario(T usuario, String nome) {
