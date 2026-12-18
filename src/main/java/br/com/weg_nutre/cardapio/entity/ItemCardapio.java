@@ -60,4 +60,17 @@ public class ItemCardapio {
 	@Positive
 	@Column(name = "porcao_aprovada_gramas", precision = 12, scale = 3)
 	private BigDecimal porcaoGramas;
+
+	public void setCardapio(Cardapio novoCardapio) {
+		if (cardapio == novoCardapio) {
+			return;
+		}
+		if (cardapio != null) {
+			cardapio.desvincularItem(this);
+		}
+		cardapio = novoCardapio;
+		if (cardapio != null) {
+			cardapio.vincularItem(this);
+		}
+	}
 }

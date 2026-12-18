@@ -18,6 +18,7 @@ import jakarta.persistence.Table;
 import jakarta.validation.constraints.PositiveOrZero;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -59,5 +60,22 @@ public class Cardapio {
 	private Integer refeicoesPlanejadas;
 
 	@OneToMany(mappedBy = "cardapio")
+	@Setter(AccessLevel.NONE)
 	private List<ItemCardapio> itens = new ArrayList<>();
+
+	public List<ItemCardapio> getItens() {
+		return Collections.unmodifiableList(itens);
+	}
+
+	public void adicionarItem(ItemCardapio item) {
+		item.setCardapio(this);
+	}
+
+	void vincularItem(ItemCardapio item) {
+		itens.add(item);
+	}
+
+	void desvincularItem(ItemCardapio item) {
+		itens.remove(item);
+	}
 }
