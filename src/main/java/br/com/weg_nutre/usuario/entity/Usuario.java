@@ -17,7 +17,7 @@ import lombok.Setter;
 @Entity
 @Table(name = "tb_usuario", schema = "public")
 @Inheritance(strategy = InheritanceType.JOINED)
-public class Usuario {
+public abstract class Usuario {
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
