@@ -46,7 +46,7 @@ class MigracaoDerTests {
 	@Test
 	void deveCriarOTotalDeTabelasDoDerEmBancoVazio() {
 		Flyway flyway = flyway().load();
-		assertThat(flyway.migrate().migrationsExecuted).isEqualTo(5);
+		assertThat(flyway.migrate().migrationsExecuted).isEqualTo(6);
 		flyway.validate();
 
 		assertThat(
@@ -115,9 +115,10 @@ class MigracaoDerTests {
 				INSERT INTO tb_colaborador VALUES (2, 'C001');
 				INSERT INTO tb_ti VALUES (3);
 				INSERT INTO tb_cardapio (id_nutricionista, data) VALUES (1, DATE '2026-12-15');
-				INSERT INTO tb_prato (nome, porcao_gramas, categoria) VALUES ('Arroz', 80, 'BASE');
-				INSERT INTO tb_ingrediente (nome, preco_referencia, unidade_referencia, quantidade_referencia)
-					VALUES ('Arroz cru', 6, 'QUILOGRAMA', 1);
+				INSERT INTO tb_prato (nome, porcao_gramas, categoria, contem_acucar)
+					VALUES ('Arroz', 80, 'BASE', FALSE);
+				INSERT INTO tb_ingrediente (nome, preco_referencia, unidade_referencia, quantidade_referencia, contem_acucar)
+					VALUES ('Arroz cru', 6, 'QUILOGRAMA', 1, FALSE);
 				INSERT INTO tb_ingrediente_alergeno VALUES (1, 'SOJA');
 				INSERT INTO tb_item_cardapio (id_cardapio, id_prato, posicao)
 					SELECT 1, 1, UNNEST(ENUM_RANGE(NULL::posicao_cardapio));
@@ -180,7 +181,7 @@ class MigracaoDerTests {
 		inserirCardapioEColaborador();
 
 		Flyway flyway = flyway().load();
-		assertThat(flyway.migrate().migrationsExecuted).isEqualTo(3);
+		assertThat(flyway.migrate().migrationsExecuted).isEqualTo(4);
 		flyway.validate();
 
 		assertThat(
@@ -223,6 +224,77 @@ class MigracaoDerTests {
 								"SELECT avaliacao::text AS avaliacao, local::text AS local FROM tb_avaliacao_cardapio"))
 				.containsEntry("avaliacao", "MEDIO")
 				.containsEntry("local", "PF2");
+	}
+
+	@Test
+	void deveExigirClassificacaoDeAcucarEManterOsValoresDaV5() {
+		flyway().target("5").load().migrate();
+		String inserirPrato =
+				"INSERT INTO tb_prato (nome, porcao_gramas, categoria, contem_acucar) VALUES ";
+		String inserirIngrediente =
+				"""
+				INSERT INTO tb_ingrediente
+					(nome, preco_referencia, unidade_referencia, quantidade_referencia, contem_acucar)
+				VALUES
+				""";
+		banco.execute(inserirPrato + "('Bolo', 80, 'SOBREMESA', TRUE)");
+		banco.execute(inserirIngrediente + "('Sal', 2, 'QUILOGRAMA', 1, FALSE)");
+
+		Flyway flyway = flyway().load();
+		assertThat(flyway.migrate().migrationsExecuted).isOne();
+		flyway.validate();
+
+		banco.execute(inserirPrato + "('Arroz', 80, 'BASE', FALSE)");
+		banco.execute(inserirIngrediente + "('Açúcar', 5, 'QUILOGRAMA', 1, TRUE)");
+		assertThat(
+						banco.queryForList(
+								"SELECT contem_acucar FROM tb_prato ORDER BY id_prato",
+								Boolean.class))
+				.containsExactly(true, false);
+		assertThat(
+						banco.queryForList(
+								"SELECT contem_acucar FROM tb_ingrediente ORDER BY id_ingrediente",
+								Boolean.class))
+				.containsExactly(false, true);
+
+		verificarErro(inserirPrato + "('Sopa', 100, 'PRINCIPAL', NULL)", "23502");
+		verificarErro(inserirIngrediente + "('Alho', 10, 'QUILOGRAMA', 1, NULL)", "23502");
+		verificarErro("UPDATE tb_prato SET contem_acucar = NULL", "23502");
+		verificarErro("UPDATE tb_ingrediente SET contem_acucar = NULL", "23502");
+		verificarErro(
+				"INSERT INTO tb_prato (nome, porcao_gramas, categoria) VALUES ('Arroz', 80, 'BASE')",
+				"23502");
+		verificarErro(
+				"""
+				INSERT INTO tb_ingrediente (nome, preco_referencia, unidade_referencia, quantidade_referencia)
+				VALUES ('Sal', 2, 'QUILOGRAMA', 1)
+				""",
+				"23502");
+	}
+
+	@Test
+	void deveBloquearAV6AteClassificarIngredientesEPratosPendentes() {
+		flyway().target("5").load().migrate();
+		banco.execute(
+				"""
+				INSERT INTO tb_prato (nome, porcao_gramas, categoria) VALUES ('Bolo', 80, 'SOBREMESA');
+				INSERT INTO tb_ingrediente (nome, preco_referencia, unidade_referencia, quantidade_referencia)
+				VALUES ('Açúcar', 5, 'QUILOGRAMA', 1);
+				""");
+		Flyway flyway = flyway().load();
+		assertThatThrownBy(flyway::migrate)
+				.isInstanceOf(FlywayException.class)
+				.hasMessageContaining("A V6 encontrou registros sem classificação");
+		assertThat(banco.queryForObject("SELECT contem_acucar FROM tb_ingrediente", Boolean.class))
+				.isNull();
+		banco.execute("UPDATE tb_ingrediente SET contem_acucar = TRUE");
+		assertThatThrownBy(flyway::migrate)
+				.isInstanceOf(FlywayException.class)
+				.hasMessageContaining("A V6 encontrou registros sem classificação");
+		assertThat(banco.queryForObject("SELECT contem_acucar FROM tb_prato", Boolean.class))
+				.isNull();
+		banco.execute("UPDATE tb_prato SET contem_acucar = TRUE");
+		assertThat(flyway.migrate().migrationsExecuted).isOne();
 	}
 
 	@Test
