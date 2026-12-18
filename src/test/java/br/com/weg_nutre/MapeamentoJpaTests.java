@@ -200,7 +200,7 @@ class MapeamentoJpaTests {
 
 		ItemPlanoProducao producao = new ItemPlanoProducao();
 		producao.setItemCardapio(item);
-		producao.setPorcaoPrevistas(100);
+		producao.setPorcoesPrevistas(100);
 		em.persist(producao);
 
 		RegistroOperacional registro = new RegistroOperacional();
@@ -225,7 +225,7 @@ class MapeamentoJpaTests {
 		assertThat(salvo.getRefeicoesPlanejadas()).isNull();
 		assertThat(salvo.getItens()).hasSize(1);
 		ItemPlanoProducao plano = em.find(ItemPlanoProducao.class, producao.getId());
-		assertThat(plano.getPorcaoPrevistas()).isEqualTo(100);
+		assertThat(plano.getPorcoesPrevistas()).isEqualTo(100);
 		assertThat(plano.getItemCardapio()).isSameAs(salvo.getItens().getFirst());
 		assertThat(plano.getItemCardapio().getPrato().getId()).isEqualTo(prato.getId());
 		assertThat(plano.getItemCardapio().getPosicao()).isEqualTo(PosicaoCardapio.SOBREMESA);

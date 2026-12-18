@@ -33,5 +33,5 @@ public class ItemPlanoProducao {
 
 	@PositiveOrZero
 	@Column(name = "porcoes_previstas", nullable = false)
-	private int porcaoPrevistas;
+	private int porcoesPrevistas;
 }
