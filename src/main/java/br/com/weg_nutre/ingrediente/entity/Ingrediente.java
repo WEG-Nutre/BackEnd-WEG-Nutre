@@ -20,6 +20,7 @@ import java.util.HashSet;
 import java.util.Set;
 import lombok.AccessLevel;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -27,6 +28,7 @@ import org.hibernate.type.SqlTypes;
 
 @Getter
 @Setter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
 @Table(name = "tb_ingrediente", schema = "public")
 public class Ingrediente {
@@ -73,8 +75,8 @@ public class Ingrediente {
 	@Column(name = "carboidratos", precision = 12, scale = 3)
 	private BigDecimal carboidratos;
 
-	@Column(name = "contem_acucar")
-	private Boolean contemAcucar;
+	@Column(name = "contem_acucar", nullable = false)
+	private boolean contemAcucar;
 
 	@ElementCollection
 	@CollectionTable(
@@ -85,4 +87,8 @@ public class Ingrediente {
 	@JdbcTypeCode(SqlTypes.NAMED_ENUM)
 	@Column(name = "alergeno", nullable = false, columnDefinition = "alergeno")
 	private Set<Alergeno> alergenos = new HashSet<>();
+
+	public Ingrediente(boolean contemAcucar) {
+		this.contemAcucar = contemAcucar;
+	}
 }

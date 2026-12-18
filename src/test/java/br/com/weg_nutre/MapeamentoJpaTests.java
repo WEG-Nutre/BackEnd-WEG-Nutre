@@ -35,7 +35,6 @@ import java.util.Set;
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -92,11 +91,9 @@ class MapeamentoJpaTests {
 	}
 
 	@ParameterizedTest
-	@NullSource
 	@ValueSource(booleans = {true, false})
-	void devePreservarClassificacaoDeAcucarEComposicaoDaReceita(Boolean contemAcucar) {
-		Ingrediente ingrediente = ingrediente();
-		ingrediente.setContemAcucar(contemAcucar);
+	void devePreservarClassificacaoDeAcucarEComposicaoDaReceita(boolean contemAcucar) {
+		Ingrediente ingrediente = ingrediente(contemAcucar);
 		ingrediente.getAlergenos().addAll(Set.of(Alergeno.LEITE, Alergeno.SOJA));
 		em.persist(ingrediente);
 		Prato prato = prato();
@@ -116,7 +113,7 @@ class MapeamentoJpaTests {
 		PratoIngrediente item = salvo.getIngredientes().getFirst();
 		assertThat(item.getUnidadeUsada()).isEqualTo(UnidadeMedida.MILILITRO);
 		assertThat(item.getQuantidadePorPorcao()).isEqualByComparingTo("20.1234");
-		assertThat(item.getIngrediente().getContemAcucar()).isEqualTo(contemAcucar);
+		assertThat(item.getIngrediente().isContemAcucar()).isEqualTo(contemAcucar);
 		assertThat(item.getIngrediente().getUnidadeReferencia()).isEqualTo(UnidadeMedida.LITRO);
 		assertThat(item.getIngrediente().isVegetariano()).isFalse();
 		assertThat(item.getIngrediente().getProteinas()).isNull();
@@ -124,7 +121,7 @@ class MapeamentoJpaTests {
 
 	@Test
 	void deveRecusarIngredienteRepetidoNaMesmaReceita() {
-		Ingrediente ingrediente = ingrediente();
+		Ingrediente ingrediente = ingrediente(false);
 		Prato prato = prato();
 		em.persist(ingrediente);
 		em.persist(prato);
@@ -253,8 +250,8 @@ class MapeamentoJpaTests {
 		return usuario;
 	}
 
-	private static Ingrediente ingrediente() {
-		Ingrediente ingrediente = new Ingrediente();
+	private static Ingrediente ingrediente(boolean contemAcucar) {
+		Ingrediente ingrediente = new Ingrediente(contemAcucar);
 		ingrediente.setNome("Bebida de soja");
 		ingrediente.setPrecoReferencia(new BigDecimal("5.6789"));
 		ingrediente.setQuantidadeReferencia(BigDecimal.ONE);
